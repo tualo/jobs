@@ -90,6 +90,14 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
             value: model.get('reportType'),
             operator: 'eq'
         });
+        if (Ext.isEmpty(model.get('useTitle'))) {
+            filters.push({
+                property: 'document_name',
+                value: model.get('useTitle'),
+                operator: 'eq'
+            });
+        }
+
         if (!Ext.isEmpty(model.get('document_name_filter'))) {
             filters.push({
                 property: 'document_name',
@@ -192,7 +200,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
         //model.getStore('document_names').loadData(Object.values(names).map((name) => ({ name })));
 
         // Vorfilterung auf den per Route übergebenen Titel (einmalig, nach dem ersten Load)
-        me.applyUseTitlePrefilter();
+        // me.applyUseTitlePrefilter();
 
         // this.documentNames(records);
         // this.gruppenPreise();
