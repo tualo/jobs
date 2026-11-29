@@ -289,7 +289,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             useTitle = model.get('useTitle');
 
         if (Ext.isEmpty(useTitle) || me.useTitlePrefilterApplied) return;
-        me.useTitlePrefilterApplied = true;
 
         let grid = me.getView().getComponent('westPanel').getComponent('calculationGrid'),
             filterPlugin = grid.getPlugin('gridfilters'),
@@ -297,19 +296,45 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             column = grid.columnManager.getHeaderByDataIndex(titleDataIndex);
 
         if (!column) return;
+        me.useTitlePrefilterApplied = true;
 
         // ggf. die Titel-Spalte einblenden
         if (column.hidden) {
             column.setVisible(true);
         }
 
-        // Vorfilterung auf den übergebenen Titel aktivieren
-        filterPlugin.addFilter({
-            dataIndex: titleDataIndex,
-            type: 'list',
-            value: [useTitle],
-            active: true
-        });
+        let listFilter = column.filter;
+        if (!listFilter || !listFilter.isGridFilter) {
+            filterPlugin.addFilter({
+                dataIndex: titleDataIndex,
+                type: 'list',
+                value: [useTitle],
+                active: true
+            });
+            listFilter = column.filter;
+        }
+
+        if (!listFilter || !listFilter.isGridFilter) return;
+
+        // Direkt am Ext-Listfilter setzen: So wird nicht nur der Store gefiltert,
+        // sondern auch der entsprechende Eintrag im Filtermenü angehakt.
+        listFilter.value = [useTitle];
+        if (listFilter.filter) {
+            listFilter.filter.setValue([useTitle]);
+        }
+        listFilter.setActive(true);
+        if (listFilter.updateStoreFilter) {
+            listFilter.updateStoreFilter();
+        }
+
+        if (!listFilter.menu && listFilter.createMenu) {
+            listFilter.createMenu();
+        } else if (listFilter.menu && listFilter.store && listFilter.createMenuItems) {
+            listFilter.createMenuItems(listFilter.store);
+        }
+        if (listFilter.activateMenu) {
+            listFilter.activateMenu();
+        }
     },
     renderGroupColor: function (value, metaData) {
         if (Ext.isEmpty(value) || value === 0 || value === '0') {
