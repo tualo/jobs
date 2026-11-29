@@ -66,7 +66,7 @@ Ext.define('Tualo.routes.jobs.PanelReport', {
     url: 'job2report/:{template}/:{reportType}/:{jobid}(/:{title})',
     handler: {
         action: function (values) {
-
+            console.log('PanelReport action values', values);
             Ext.getApplication().addView('Tualo.jobs.lazy.v2.Panel', {
                 jobid: values.jobid,
                 template: values.template,
