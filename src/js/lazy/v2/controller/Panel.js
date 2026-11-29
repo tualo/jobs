@@ -112,6 +112,12 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
 
         if (!store || Ext.isEmpty(newValue)) return;
 
+        // Titel nur überschreiben, wenn der Benutzer das Feld geändert hat –
+        // nicht bei programmatischen Änderungen (z.B. über das Binding beim Store-Load).
+        if (!field.hasFocus) {
+            return;
+        }
+
         store.getRange().forEach((record) => {
             if (record.get('use_in_offer') == 1) {
                 record.set(reporttype + '_title', newValue);

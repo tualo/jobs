@@ -569,6 +569,13 @@ Ext.define('Tualo.jobs.lazy.controller.Panel', {
             model = me.getViewModel(),
             store = model.getStore('data'),
             range = store.getRange();
+
+        // Titel nur überschreiben, wenn der Benutzer das Feld geändert hat –
+        // nicht bei programmatischen Änderungen (z.B. über das Binding beim Store-Load).
+        if (!field.hasFocus) {
+            return;
+        }
+
         range.forEach((record) => {
             console.log('Panel.onChangeDocumentName.range.forEach');
             if (record.get('use_in_offer') == 1) {
