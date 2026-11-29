@@ -63,21 +63,15 @@ Ext.define('Tualo.routes.jobs.PanelReport', {
             ]
         }
     },
-    url: 'job2report/:{template}/:{reportType}/:{jobid}(/:{optional})',
+    url: 'job2report/:{template}/:{reportType}/:{jobid}(/:{title})',
     handler: {
         action: function (values) {
-            let optionalFilter = [];
-            try {
 
-                optionalFilter = JSON.parse(decodeURIComponent(values.optional))
-            } catch (e) {
-                optionalFilter = [];
-            }
             Ext.getApplication().addView('Tualo.jobs.lazy.v2.Panel', {
                 jobid: values.jobid,
                 template: values.template,
                 reportType: values.reportType,
-                optionalFilter: optionalFilter
+                useTitle: Ext.isEmpty(values.title) ? null : decodeURIComponent(values.title)
             });
         },
         before: function (values, action) {

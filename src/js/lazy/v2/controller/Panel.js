@@ -248,7 +248,16 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         });
 
         let model = this.getViewModel(),
-            filterPlugin = grid.getPlugin('gridfilters');
+            filterPlugin = grid.getPlugin('gridfilters'),
+            useTitle = model.get('useTitle'),
+            titleDataIndex = model.get('reportType') + '_title',
+            filters = [
+                { dataIndex: 'reporting_type', type: 'list' },
+                { dataIndex: 'calculation_name', type: 'list' },
+                { dataIndex: 'kurztext', type: 'list' },
+                { dataIndex: 'rechnung_title', type: 'list' },
+                { dataIndex: 'angebot_title', type: 'list' }
+            ];
         /*typenStore = model.getStore('typen');
 
     if (!filterPlugin) {
@@ -258,28 +267,24 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         Ext.raise('The typen store is not available in the Panel view model');
     }
     */
-        filterPlugin.addFilter({
-            dataIndex: 'reporting_type',
-            type: 'list',
+        if (!Ext.isEmpty(useTitle)) {
+            // Vorfilterung auf den übergebenen Titel (reportType + '_title')
+            let titleFilter = Ext.Array.findBy(filters, (f) => f.dataIndex === titleDataIndex);
+            if (!titleFilter) {
+                titleFilter = { dataIndex: titleDataIndex, type: 'list' };
+                filters.push(titleFilter);
+            }
+            titleFilter.value = [useTitle];
+            titleFilter.active = true;
 
-        });
-        filterPlugin.addFilter({
-            dataIndex: 'calculation_name',
-            type: 'list',
+            // ggf. die Titel-Spalte einblenden
+            let titleColumn = grid.headerCt.down('gridcolumn[dataIndex=' + titleDataIndex + ']');
+            if (titleColumn && titleColumn.hidden) {
+                titleColumn.setVisible(true);
+            }
+        }
 
-        });
-        filterPlugin.addFilter({
-            dataIndex: 'kurztext',
-            type: 'list'
-        });
-        filterPlugin.addFilter({
-            dataIndex: 'rechnung_title',
-            type: 'list'
-        });
-        filterPlugin.addFilter({
-            dataIndex: 'angebot_title',
-            type: 'list'
-        });
+        filters.forEach((filter) => filterPlugin.addFilter(filter));
     },
     renderGroupColor: function (value, metaData) {
         if (Ext.isEmpty(value) || value === 0 || value === '0') {

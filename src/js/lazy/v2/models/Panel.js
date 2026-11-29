@@ -4,6 +4,7 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
     data: {
         jobid: null,
         reportType: null,
+        useTitle: null,
         url: 'about:blank',
         job: null,
         record: null,
