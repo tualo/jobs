@@ -90,6 +90,8 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
             value: model.get('reportType'),
             operator: 'eq'
         });
+
+        console.log('useTitle:', model.get('useTitle'));
         if (Ext.isEmpty(model.get('useTitle'))) {
             filters.push({
                 property: 'document_name',
