@@ -255,7 +255,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
 
         let model = this.getViewModel(),
             filterPlugin = grid.getPlugin('gridfilters'),
-            useTitle = model.get('useTitle'),
             titleDataIndex = model.get('reportType') + '_title',
             filters = [
                 { dataIndex: 'reporting_type', type: 'list' },
@@ -273,24 +272,44 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         Ext.raise('The typen store is not available in the Panel view model');
     }
     */
-        if (!Ext.isEmpty(useTitle)) {
-            // Vorfilterung auf den übergebenen Titel (reportType + '_title')
-            let titleFilter = Ext.Array.findBy(filters, (f) => f.dataIndex === titleDataIndex);
-            if (!titleFilter) {
-                titleFilter = { dataIndex: titleDataIndex, type: 'list' };
-                filters.push(titleFilter);
-            }
-            titleFilter.value = [useTitle];
-            titleFilter.active = true;
-
-            // ggf. die Titel-Spalte einblenden
-            let titleColumn = grid.headerCt.down('gridcolumn[dataIndex=' + titleDataIndex + ']');
-            if (titleColumn && titleColumn.hidden) {
-                titleColumn.setVisible(true);
-            }
+        // Filter für die dynamische Titel-Spalte (reportType + '_title') registrieren,
+        // falls sie nicht zu den Standardspalten gehört. Die Aktivierung der
+        // useTitle-Vorfilterung erfolgt erst nach dem Store-Load (applyUseTitlePrefilter),
+        // da das Grid hier noch nicht gerendert und der Store noch nicht gebunden ist.
+        if (!Ext.Array.findBy(filters, (f) => f.dataIndex === titleDataIndex)) {
+            filters.push({ dataIndex: titleDataIndex, type: 'list' });
         }
 
         filters.forEach((filter) => filterPlugin.addFilter(filter));
+    },
+
+    applyUseTitlePrefilter: function () {
+        let me = this,
+            model = me.getViewModel(),
+            useTitle = model.get('useTitle');
+
+        if (Ext.isEmpty(useTitle) || me.useTitlePrefilterApplied) return;
+        me.useTitlePrefilterApplied = true;
+
+        let grid = me.getView().getComponent('westPanel').getComponent('calculationGrid'),
+            filterPlugin = grid.getPlugin('gridfilters'),
+            titleDataIndex = model.get('reportType') + '_title',
+            column = grid.columnManager.getHeaderByDataIndex(titleDataIndex);
+
+        if (!column) return;
+
+        // ggf. die Titel-Spalte einblenden
+        if (column.hidden) {
+            column.setVisible(true);
+        }
+
+        // Vorfilterung auf den übergebenen Titel aktivieren
+        filterPlugin.addFilter({
+            dataIndex: titleDataIndex,
+            type: 'list',
+            value: [useTitle],
+            active: true
+        });
     },
     renderGroupColor: function (value, metaData) {
         if (Ext.isEmpty(value) || value === 0 || value === '0') {

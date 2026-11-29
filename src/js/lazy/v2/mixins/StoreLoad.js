@@ -191,6 +191,9 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
         //namenStore.loadData(Object.values(names).map((name) => ({ name: name })));
         //model.getStore('document_names').loadData(Object.values(names).map((name) => ({ name })));
 
+        // Vorfilterung auf den per Route übergebenen Titel (einmalig, nach dem ersten Load)
+        me.applyUseTitlePrefilter();
+
         // this.documentNames(records);
         // this.gruppenPreise();
         // this.updateSelectionData();

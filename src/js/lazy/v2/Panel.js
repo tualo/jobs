@@ -34,7 +34,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
         this.getViewModel().set('reportType', reportType);
     },
     applyUseTitle: function (useTitle) {
-        // this.getViewModel().set('useTitle', Ext.isEmpty(useTitle) ? null : useTitle);
+        this.getViewModel().set('useTitle', Ext.isEmpty(useTitle) ? null : useTitle);
     },
     controller: 'tualo_jobs_panel_v2',
     viewModel: {
