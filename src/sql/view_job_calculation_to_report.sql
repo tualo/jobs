@@ -4,6 +4,9 @@ alter table `blg_pos_calculation`
 add column if not exists `gruppeneinheit` varchar(255) after `gruppenmenge`,
 add column if not exists `gruppenfunktion` varchar(16) after `gruppeneinheit`;
 
+alter table `blg_pos_calculation`  add column if not exists `sort_order` integer ;
+
+
 CREATE OR REPLACE VIEW `view_job_calculation_to_report` AS with t as (
     select
         'angebot' AS `reporttype`
@@ -42,8 +45,6 @@ pos as (
         `p`.`einheit_symbol` AS `einheit_symbol`,
         `p`.`einheit_faktor` AS `einheit_faktor`,
         `p`.`vdatum` AS `vdatum`,
-        `h`.`service_date` AS `vdatum`,
-        
         `p`.`handwerkeranteil` AS `handwerkeranteil`,
         `p`.`ekpreis` AS `ekpreis`,
         `p`.`ekpreis_summe` AS `ekpreis_summe`,
@@ -106,22 +107,34 @@ pos as (
         `p`.`ist_brutto` AS `ist_brutto`,
         `p`.`angebot_title` AS `angebot_title`,
         `p`.`rechnung_title` AS `rechnung_title`,
-        `t`.`reporttype` AS `reporttype`
+        `t`.`reporttype` AS `reporttype`,
+        `p`.`sort_order` AS `sort_order`,
+        `h`.`id` AS `header_id`
     from
         (
             `t`
-            
             join `blg_hdr_calculation` `h` 
-                on `h`.`id` = `p`.`beleg`
-            
             join `blg_pos_calculation` `p` on(
-                (
+                `h`.`id` = `p`.`beleg`
+                and 
+                if(
+                    `t`.`reporttype` = 'rechnung',
                     `p`.`zid` is null
-                    or `p`.`zid` = 0
-                )
-                and (
-                    `p`.`oid` is null
-                    or `p`.`oid` = 0
+                    or `p`.`zid` = 0,
+                    if(
+                        `t`.`reporttype` = 'angebot',
+                        `p`.`oid` is null
+                        or `p`.`oid` = 0,
+                        if(
+                            `t`.`reporttype` = 'lieferung',
+                            1,
+                            if(
+                                `t`.`reporttype` = 'anfrage',
+                                1,
+                                if(`t`.`reporttype` = 'bestellung', 1, 0)
+                            )
+                        )
+                    )
                 )
             )
         )
@@ -181,10 +194,12 @@ a as (
         `h`.`zeitraum_von` AS `zeitraum_von`,
         `h`.`zeitraum_bis` AS `zeitraum_bis`,
         `p`.`einheit` AS `einheit`,
-        `p`.`konto` AS `konto`,
         `p`.`zuschlag` AS `zuschlag`,
+        `p`.`konto` AS `konto`,
         `p`.`einheit_symbol` AS `einheit_symbol`,
-        `p`.`einheit_faktor` AS `einheit_faktor`
+        `p`.`einheit_faktor` AS `einheit_faktor`,
+        `p`.`sort_order` AS `sort_order`,
+        `h`.`id` AS `header_id`
     from
         (
             (
@@ -227,7 +242,12 @@ select
     `a`.`warengruppe` AS `warengruppe`,
     `a`.`use_in_offer` AS `use_in_offer`,
     `a`.`beleg` AS `beleg`,
-    if(`a`.`gruppierung` is null or `a`.`gruppierung` = '', cast(round(rand()*10000) as unsigned), `a`.`gruppierung`) AS `gruppierung`,
+    if(
+        `a`.`gruppierung` is null
+        or `a`.`gruppierung` = '',
+        cast(round(rand() * 10000, 0) as unsigned),
+        `a`.`gruppierung`
+    ) AS `gruppierung`,
     `a`.`artikel` AS `artikel`,
     `a`.`anzahl` AS `anzahl`,
     `a`.`ist_anzahl` AS `ist_anzahl`,
@@ -247,17 +267,18 @@ select
     `a`.`id` AS `id`,
     `a`.`leistungsbeschreibung` AS `leistungsbeschreibung`,
     `a`.`pos_text` AS `pos_text`,
-    ifnull(`a`.`gruppenmenge`, 0)    AS `gruppenmenge`,
+    ifnull(`a`.`gruppenmenge`, 0) AS `gruppenmenge`,
     `a`.`gruppeneinheit` AS `gruppeneinheit`,
     `a`.`gruppenfunktion` AS `gruppenfunktion`,
     `a`.`angebot_title` AS `angebot_title`,
     `a`.`rechnung_title` AS `rechnung_title`,
     `a`.`teilueberschrift` AS `teilueberschrift`,
-    `a`.`konto` AS `konto`,
     `a`.`zuschlag` AS `zuschlag`,
-        `a`.`einheit` AS `einheit`,
-        `a`.`einheit_symbol` AS `einheit_symbol`,
-        `a`.`einheit_faktor` AS `einheit_faktor`,
+    `a`.`konto` AS `konto`,
+    `a`.`konto` AS `account`,
+    `a`.`einheit` AS `einheit`,
+    `a`.`einheit_symbol` AS `einheit_symbol`,
+    `a`.`einheit_faktor` AS `einheit_faktor`,
     if(
         `a`.`reporttype` = 'angebot',
         if(
@@ -301,7 +322,9 @@ select
         )
     ) AS `gruppenpreis_brutto`,
     `a`.`zeitraum_von` AS `zeitraum_von`,
-    `a`.`zeitraum_bis` AS `zeitraum_bis`
+    `a`.`zeitraum_bis` AS `zeitraum_bis`,
+    `a`.`header_id` AS `header_id`,
+    a.sort_order AS sort_order
 from
     `a`;
 

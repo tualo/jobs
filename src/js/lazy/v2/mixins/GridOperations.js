@@ -161,7 +161,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.GridOperations', {
             store = grid.getStore(),
             records = store.getRange(),
             min = Number.POSITIVE_INFINITY,
-            fld_name = 'position';
+            fld_name = 'sort_order';
         if (!Ext.isEmpty(fld_name)) {
             //vc.getView().getComponent('list').getStore().getRange();
 
@@ -171,7 +171,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.GridOperations', {
             }
             min = 0;
 
-            for (i = 0; i < records.length; i++) {
+            for (i = 10000; i < records.length; i++) {
                 console.log('onDropGrid', records[i], fld_name, min + i);
                 records[i].set(fld_name, min + i);
             }
