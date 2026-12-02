@@ -324,7 +324,17 @@ select
     `a`.`zeitraum_von` AS `zeitraum_von`,
     `a`.`zeitraum_bis` AS `zeitraum_bis`,
     `a`.`header_id` AS `header_id`,
-    a.sort_order AS sort_order
+    if (
+        `a`.`sort_order` is null or `a`.`sort_order` = 0,
+        0,
+        row_number() over (
+            partition by `a`.`reporttype`,
+            `a`.`jobid`
+            order by `a`.`sort_order`,
+                     `a`.`header_id`,
+                     `a`.`pos`
+        )
+    ) AS `sort_order`
 from
     `a`;
 

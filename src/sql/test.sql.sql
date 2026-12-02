@@ -1,5 +1,5 @@
 CREATE OR REPLACE VIEW `view_job_calculation_to_report` AS
-explain 
+ 
 with t as (
     select
         'angebot' AS `reporttype`

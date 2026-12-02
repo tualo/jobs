@@ -254,17 +254,17 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
     onCalculationGridBeforeRender: function (grid) {
         grid.headerCt.insert(0, {
             itemId: 'groupColorColumn',
-            text: '',
+            text: 'Gr.',
             tooltip: 'Gruppierung',
             dataIndex: 'gruppierung',
-            width: 26,
+            width: 52,
             sortable: false,
             filter: false,
             menuDisabled: true,
             hideable: false,
             resizable: false,
             draggable: false,
-            renderer: this.renderGroupColor
+            renderer: (value, metaData) => this.renderGroupColor(value, metaData)
         });
 
         let model = this.getViewModel(),
@@ -350,24 +350,28 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             listFilter.activateMenu();
         }
     },
+    groupColors: ['#005A9C', '#9C3212', '#14634C', '#752B80', '#795000', '#444B58', '#8A2347', '#00646E'],
+
     renderGroupColor: function (value, metaData) {
         if (Ext.isEmpty(value) || value === 0 || value === '0') {
             return '';
         }
 
-        let group = String(value),
-            hash = 0;
-
-        for (let index = 0; index < group.length; index++) {
-            hash = (Math.imul(hash, 31) + group.charCodeAt(index)) | 0;
+        const group = String(value);
+        if (!this.groupNumbers) {
+            this.groupNumbers = new Map();
+        }
+        if (!this.groupNumbers.has(group)) {
+            this.groupNumbers.set(group, this.groupNumbers.size + 1);
         }
 
-        let hue = Math.floor(((hash >>> 0) * 137.508) % 360);
-        metaData.tdAttr = 'data-qtip="' + Ext.String.htmlEncode('Gruppe: ' + group) + '"';
+        const number = this.groupNumbers.get(group),
+            color = this.groupColors[(number - 1) % this.groupColors.length];
+        metaData.tdAttr = 'data-qtip="' + Ext.String.htmlEncode('Gruppe ' + number + ': ' + group) + '"';
 
-        return '<div style="width:8px;height:18px;margin:auto;border-radius:3px;' +
-            'background-color:hsl(' + hue + ',45%,82%);' +
-            'border:1px solid hsl(' + hue + ',35%,65%)"></div>';
+        return '<div style="width:fit-content;min-width:24px;padding:0 4px;box-sizing:border-box;' +
+            'line-height:18px;margin:auto;border-radius:3px;text-align:center;font-weight:bold;' +
+            'background-color:' + color + ';color:#fff">' + number + '</div>';
     },
     renderDelay: 200,
     renderTimeout: null,
