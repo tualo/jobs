@@ -152,6 +152,33 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.GridOperations', {
         this.numberRows();
     },
 
+    onBeforeGridCellEditCommit: function (editor, context) {
+        if (context.field !== 'teilueberschrift') return;
+
+        const store = context.grid.getStore(),
+            startIndex = store.indexOf(context.record),
+            oldHeading = context.record.get(context.field) ?? '',
+            records = [];
+        context.headlineBlock = { oldHeading, records };
+        if (startIndex === -1) return;
+
+        for (let index = startIndex + 1; index < store.getCount(); index++) {
+            const record = store.getAt(index);
+            if ((record.get(context.field) ?? '') !== oldHeading) break;
+            records.push(record);
+        }
+    },
+
+    onGridCellEdit: function (editor, context) {
+        if (context.field !== 'teilueberschrift' || !context.headlineBlock) return;
+
+        const { oldHeading, records } = context.headlineBlock,
+            heading = context.record.get(context.field);
+        if ((heading ?? '') === oldHeading) return;
+
+        records.forEach(record => record.set(context.field, heading));
+    },
+
     numberRows: function () {
         console.log('Panel.numberRows');
         var i,

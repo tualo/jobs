@@ -136,6 +136,8 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                     },
                     listeners: {
                         beforerender: 'onCalculationGridBeforeRender',
+                        validateedit: 'onBeforeGridCellEditCommit',
+                        edit: 'onGridCellEdit',
                         selectionchange: 'onSelectionchange',
                         drop: 'onDropGrid'
                     }
