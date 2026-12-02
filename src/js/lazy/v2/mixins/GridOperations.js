@@ -169,9 +169,9 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.GridOperations', {
             for (i = 0; i < records.length; i++) {
                 min = Math.min(min, records[i].get(fld_name));
             }
-            min = 0;
+            min = 100000;
 
-            for (i = 10000; i < records.length; i++) {
+            for (i = 0; i < records.length; i++) {
                 console.log('onDropGrid', records[i], fld_name, min + i);
                 records[i].set(fld_name, min + i);
             }
