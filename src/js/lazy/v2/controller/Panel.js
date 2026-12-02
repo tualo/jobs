@@ -41,8 +41,17 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
     canSaveReport: async function () {
         console.log('Panel.canSaveReport');
         let model = this.getViewModel();
+        if (Ext.isEmpty(model)) {
+            console.error('Panel.canSaveReport: ViewModel is empty');
+            return false;
+        }
         let response = await fetch('./jobs/cansave/' + model.get('reportType'));
         let result = await response.json();
+        if (Ext.isEmpty(model)) {
+            console.warn('Panel.canSaveReport: ViewModel is empty');
+            return false;
+        }
+        if (model.isDestroyed) return false;
         model.set('canSaveReport', result.success);
         return result.success;
     },
@@ -139,7 +148,12 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
 
     loadStore: function (store) {
         return new Promise((resolve, reject) => {
-            console.log('loadStore', 'Loading store:', store.type, store);
+            if (!store) {
+                console.error('loadStore: Store is empty');
+                reject(new Error('Store is empty'));
+                return;
+            }
+            console.log('loadStore', 'Loading store:', store);
             store.load({
                 callback: (records, operation, success) => {
                     if (success) {
