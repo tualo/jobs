@@ -35,7 +35,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
                 iconCls: 'fa fa-warning'
             });
         } else {
-            // Ext.getApplication().redirectTo('ds/tualo_job/id/' + model.get('jobid'));
+            Ext.getApplication().redirectTo('ds/tualo_job/id/' + model.get('jobid'));
             Ext.getApplication().removeView(view);
 
         }
