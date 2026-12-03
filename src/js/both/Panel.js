@@ -113,18 +113,19 @@ Ext.define('Tualo.routes.jobs.SetPrice', {
     url: 'pos_calculation_set/:{id}',
     handler: {
         action: function (values) {
+            console.log('SetPrice action values', values);
 
-        },
-        before: function (values, action) {
-            // prompt the user for prices input
             Ext.Msg.prompt('Zielpreis', 'Bitte geben Sie den Preis ein:', function (btn, text) {
                 if (btn == 'ok') {
                     console.log('Price entered:', text);
-                    action.resume();
+                    Ext.History.back();
                 } else {
-                    action.cancel();
+                    Ext.History.back();
                 }
             });
+        },
+        before: function (values, action) {
+            action.resume();
         }
     }
 });
