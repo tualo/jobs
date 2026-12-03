@@ -54,6 +54,8 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
             text: 'Zurück',
             handler: function () {
                 Ext.History.back();
+                const view = this.up('tualo_jobs_panel_v2');
+                Ext.getApplication().removeView(view);
             }
         }
     ],
