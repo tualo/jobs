@@ -49,6 +49,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.CreateTemplateData', {
         }
 
         templateData.job_name = jobRecord.get('job_name');
+        templateData.job_number = jobRecord.get('job_number');
         templateData.order_date = Ext.util.Format.deDate(jobRecord.get('order_date'));
         templateData.delivery_date = Ext.util.Format.deDate(jobRecord.get('delivery_date'));
         templateData.briefanrede = 'Sehr geehrte Damen und Herren';
