@@ -229,6 +229,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                                     fieldLabel: 'Menge',
                                     xtype: 'numberfield',
                                     editable: false,
+                                    hidden: true,
                                     bind: {
                                         value: '{selectedMenge}'
                                     }
