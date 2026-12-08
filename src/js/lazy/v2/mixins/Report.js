@@ -440,7 +440,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Report', {
             report_taxes.push({
                 "_prio": 30000,
                 "cssattr": "total",
-                "text": "Gesamt:",
+                "text": "Gesamtbetrag:",
                 "wert": Tualo.tualojs.Format.Renderer.euroRenderer(sum)
             });
         }
