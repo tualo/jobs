@@ -58,6 +58,15 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
             titledEdits = positions.filter(record => record.isModified(titleField)),
             otherEdits = positions.filter(record => !record.isModified(titleField));
 
+        if (model.get('reportType') === 'angebot' && [...positions, ...calcStore.getRange()].some(record =>
+            record.get('use_in_offer') == 1 &&
+            !this.getPositionDocumentTitle(record) &&
+            !this.getPositionDocumentTitle(record, true)
+        )) {
+            Ext.Msg.alert('Dokumenttitel', 'Bitte geben Sie einen Dokumentnamen ein und weisen Sie ihn den aktiven Angebotspositionen unter „Ohne Titel“ zu.');
+            return;
+        }
+
         view.setLoading('Wird gespeichert...');
         try {
             // DSX leitet die Spalten aus der ersten Zeile ab. Titeländerungen separat senden.

@@ -13,6 +13,9 @@ vergebene Namen werden nicht erneut zugewiesen. Mit „Titel der Auswahl
 entfernen“ lösen Sie nur die markierten Positionen aus dem Dokument.
 Erst „Speichern“ übernimmt die Zuordnung; danach sind gelöste Positionen
 unter „Ohne Titel“ zu finden.
+Aktive Angebotspositionen ohne bisherigen Titel können erst gespeichert werden,
+wenn ihnen ein Dokumentname zugewiesen wurde. Das bewusste Entfernen eines
+bestehenden Titels bleibt speicherbar.
 
 Beim Aktivieren von `use_in_offer` wird eine leere Leistungsbeschreibung
 aus dem ausgewaehlten Positionstemplate erzeugt; bestehende Beschreibungen

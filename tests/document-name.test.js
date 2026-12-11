@@ -126,7 +126,7 @@ test('assignment blocks existing names and leaves excluded and already titled po
 
 test('clearing saves only the current title of selected rows, even after changing filters', async () => {
     const { scope, records, grid, store, requests } = setup([
-        { id: 1, angebot_title: 'Alt', rechnung_title: 'Unverändert' },
+        { id: 1, use_in_offer: 1, angebot_title: 'Alt', rechnung_title: 'Unverändert' },
         { id: 2, angebot_title: 'Alt' },
         { id: 3, angebot_title: 'Anders' }
     ], { useTitle: 'Alt' });
@@ -138,7 +138,29 @@ test('clearing saves only the current title of selected rows, even after changin
     scope.setDocumentFilter(store, 'title:Anders');
     records[2].set('anzahl', 5);
     await scope.onSave();
-    assert.deepEqual(requests, [[{ id: 3, anzahl: 5 }], [{ id: 1, angebot_title: '' }]]);
+    assert.deepEqual(requests, [[{ id: 3, anzahl: 5 }], [{ id: 1, use_in_offer: 1, angebot_title: '' }]]);
     scope.setDocumentFilter(store, 'untitled');
     assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
+});
+
+test('saving active offer positions requires an assigned title even after switching filters', async () => {
+    const { scope, values, records, alerts, requests } = setup([
+        { id: 1, use_in_offer: 1, angebot_title: '' },
+        { id: 2, use_in_offer: 1, angebot_title: 'Bestand' }
+    ]);
+    records[0].set('anzahl', 5);
+    await scope.onSave();
+    assert.match(alerts[0], /Dokumentnamen/);
+    assert.deepEqual(requests, []);
+
+    values.document_name = 'Neu';
+    await scope.onSave();
+    assert.match(alerts[1], /weisen Sie ihn/);
+    assert.deepEqual(requests, []);
+
+    scope.setDocumentFilter(scope.getViewModel().getStore('data'), 'title:Bestand');
+    await scope.onSave();
+    assert.match(alerts[2], /Dokumentnamen/);
+    assert.deepEqual(requests, []);
+    assert.equal(records[0].dirty, true);
 });
