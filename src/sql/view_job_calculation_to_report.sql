@@ -112,15 +112,19 @@ pos as (
         `h`.`id` AS `header_id`
     from
         (
-            `t`
-            join `blg_hdr_calculation` `h` 
+            (
+                `t`
+                join `blg_hdr_calculation` `h`
+            )
             join `blg_pos_calculation` `p` on(
                 `h`.`id` = `p`.`beleg`
-                and 
-                if(
+                and if(
                     `t`.`reporttype` = 'rechnung',
-                    `p`.`zid` is null
-                    or `p`.`zid` = 0,
+(
+                        `p`.`zid` is null
+                        or `p`.`zid` = 0
+                    )
+                    and `h`.`state` = 1,
                     if(
                         `t`.`reporttype` = 'angebot',
                         `p`.`oid` is null
@@ -324,15 +328,17 @@ select
     `a`.`zeitraum_von` AS `zeitraum_von`,
     `a`.`zeitraum_bis` AS `zeitraum_bis`,
     `a`.`header_id` AS `header_id`,
-    if (
-        `a`.`sort_order` is null or `a`.`sort_order` = 0,
+    if(
+        `a`.`sort_order` is null
+        or `a`.`sort_order` = 0,
         0,
         row_number() over (
             partition by `a`.`reporttype`,
             `a`.`jobid`
-            order by `a`.`sort_order`,
-                     `a`.`header_id`,
-                     `a`.`pos`
+            order by
+                `a`.`sort_order`,
+                `a`.`header_id`,
+                `a`.`pos`
         )
     ) AS `sort_order`
 from
