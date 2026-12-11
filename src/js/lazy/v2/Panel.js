@@ -126,9 +126,11 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                                 disabled: '{documentNameReadOnly}',
                                 hidden: '{!canEditDocumentTitles}'
                             },
+                            flex: 1,
                             handler: 'onAssignDocumentTitle'
                         },
                         {
+                            flex: 1,
                             text: 'Titel der Auswahl entfernen',
                             tooltip: 'Nach dem Speichern finden Sie die markierten Positionen unter „Ohne Titel“.',
                             bind: {
