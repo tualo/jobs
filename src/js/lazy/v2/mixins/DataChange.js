@@ -14,7 +14,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.DataChange', {
             textsStore = me.getTextStore(),
             dataStore = model.getStore('data'),
             frame = view.getComponent('previewOuterFrame').getComponent('previewFrame'),
-            modifiedRows = textsStore.getModifiedRecords().length + dataStore.getModifiedRecords().length;
+            modifiedRows = textsStore.getModifiedRecords().length + me.getChangedCalculationPositions(dataStore).length;
         model.set('modifiedRows', modifiedRows);
         // nur aktualisieren, wenn es Änderungen gibt und der Focus nicht im frame liegt
         //if (modifiedRows > 0 && document.activeElement !== frame.getFrameElement()) {
@@ -33,7 +33,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.DataChange', {
             textsStore = me.getTextStore(),
             dataStore = model.getStore('data'),
             frame = view.getComponent('previewOuterFrame').getComponent('previewFrame'),
-            modifiedRows = textsStore.getModifiedRecords().length + dataStore.getModifiedRecords().length;
+            modifiedRows = textsStore.getModifiedRecords().length + me.getChangedCalculationPositions(dataStore).length;
         model.set('modifiedRows', modifiedRows);
     },
     onFormFieldChanged: function () {

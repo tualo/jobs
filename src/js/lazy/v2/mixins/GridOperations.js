@@ -153,6 +153,10 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.GridOperations', {
     },
 
     onBeforeGridCellEditCommit: function (editor, context) {
+        if (context.field === this.getDocumentTitleField() || ['angebot_title', 'rechnung_title'].includes(context.field)) {
+            Ext.Msg.alert('Dokumenttitel', 'Bitte verwenden Sie die Titelaktionen oberhalb der Kalkulation.');
+            return false;
+        }
         if (context.field !== 'teilueberschrift') return;
 
         const store = context.grid.getStore(),

@@ -24,7 +24,6 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
     },
     applyJobid: function (jobid) {
         this.getViewModel().set('jobid', jobid);
-        this.getViewModel().getStore('document_names').load();
     },
     applyTemplate: function (template) {
         this.getViewModel().set('template', template);
@@ -86,32 +85,57 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                         {
                             xtype: 'combobox',
                             fieldLabel: 'Filter',
+                            labelWidth: 55,
+                            flex: 1,
+                            margin: '0 8 0 0',
                             name: 'bezeichnung',
                             displayField: 'name',
-                            valueField: 'name',
-
+                            valueField: 'key',
+                            queryMode: 'local',
+                            editable: false,
+                            emptyText: 'Dokument auswählen',
                             forceSelection: true,
 
                             bind: {
                                 store: '{document_names}',
-                                value: '{document_name_filter}'
+                                value: { bindTo: '{document_name_filter}', twoWay: false },
+                                disabled: '{!documentFilterReady}'
                             },
                             listeners: {
-                                change: 'onChangeDocumentNameDD'
+                                select: 'onSelectDocumentName'
                             }
                         },
                         {
                             xtype: 'textfield',
                             fieldLabel: 'Dokument',
+                            labelWidth: 65,
+                            flex: 1,
 
                             bind: {
-                                value: '{document_name}'
+                                value: '{document_name}',
+                                readOnly: '{documentNameReadOnly}'
                             },
                             listeners: {
-                                change: 'onChangeDocumentName'
+                                change: 'onFormFieldChanged'
                             }
                         }
-                    ]
+                    ],
+                    bbar: {
+                        bind: { hidden: '{!canEditDocumentTitles}' },
+                        items: [
+                            {
+                                text: 'Titel zuweisen',
+                                bind: { disabled: '{documentNameReadOnly}' },
+                                handler: 'onAssignDocumentTitle'
+                            },
+                            {
+                                text: 'Titel der Auswahl entfernen',
+                                tooltip: 'Nach dem Speichern finden Sie die markierten Positionen unter „Ohne Titel“.',
+                                bind: { disabled: '{disableClearDocumentTitle}' },
+                                handler: 'onClearDocumentTitle'
+                            }
+                        ]
+                    }
                 },
                 {
                     flex: 1,

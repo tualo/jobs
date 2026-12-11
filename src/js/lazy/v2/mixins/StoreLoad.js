@@ -34,31 +34,63 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
 
     },
 
-    onDocumentNamesStoreBeforeLoad: function (store, operation) {
-        console.log('Panel.onDocumentNamesStoreBeforeLoad');
-        let model = this.getViewModel(),
-            view = model.getView(),
-            filters = [],
-            extraParams = store.getProxy().getExtraParams();
+    getDocumentTitleField: function () {
+        return this.getViewModel().get('reportType') + '_title';
+    },
 
+    getPositionDocumentTitle: function (record, original) {
+        const field = this.getDocumentTitleField(),
+            value = original && record.isModified(field) ? record.modified[field] : record.get(field);
+        return value && value.trim() ? value : '';
+    },
 
-        filters.push({
-            property: 'jobid',
-            value: model.get('jobid'),
-            operator: 'eq'
+    getAllCalculationPositions: function (store) {
+        const data = store.getData();
+        return (data.getSource() || data).getRange();
+    },
+
+    getChangedCalculationPositions: function (store) {
+        return this.getAllCalculationPositions(store).filter(record => record.dirty || record.phantom);
+    },
+
+    setDocumentFilter: function (store, key) {
+        const model = this.getViewModel(),
+            title = key && key.startsWith('title:') ? key.slice(6) : '';
+        model.set('document_name_filter', key);
+        model.set('documentFilterIsNamed', !!title);
+        model.set('document_name', title);
+        store.addFilter({
+            id: 'jobDocumentTitle',
+            // Zugehörigkeit erst nach dem Speichern ändern, damit die Zeilen bis dahin sichtbar bleiben.
+            filterFn: record => key !== null && this.getPositionDocumentTitle(record, true) === title
         });
+    },
 
+    refreshDocumentFilter: function (store, preferredKey) {
+        const model = this.getViewModel(),
+            titles = new Set(this.getAllCalculationPositions(store).map(record => this.getPositionDocumentTitle(record, true))),
+            useTitle = !model.get('documentFilterReady') && model.get('useTitle'),
+            options = [{ key: 'untitled', name: 'Ohne Titel' }];
 
-        extraParams.filter = Ext.JSON.encode(filters);
-        store.getProxy().setExtraParams(extraParams);
+        if (useTitle) {
+            titles.add(useTitle);
+            preferredKey = 'title:' + useTitle;
+        }
+        Array.from(titles).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')).forEach(title => {
+            options.push({ key: 'title:' + title, name: title });
+        });
+        model.getStore('document_names').loadData(options);
+        const key = options.some(option => option.key === preferredKey)
+            ? preferredKey
+            : titles.has('') ? 'untitled' : null;
+        this.setDocumentFilter(store, key);
+        model.set('documentFilterReady', true);
     },
 
     // shared
     onDataStoreBeforeLoad: function (store, operation) {
         console.log('Panel.onDataStoreBeforeLoad', store);
         let model = this.getViewModel(),
-            view = this.getView(),
-            listfilter = store.getFilters(),
             listsorters = store.getSorters(),
             filters = [],
             sorters = [],
@@ -69,10 +101,6 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
         listsorters.each(function (item) {
             console.log('Panel.onDataStoreBeforeLoad.sorters.each');
             sorters.push(item.getConfig());
-        });
-        listfilter.each(function (item) {
-            console.log('Panel.onDataStoreBeforeLoad.filters.each');
-            filters.push(item.getConfig());
         });
         if (Ext.isEmpty(extraParams)) { extraParams = {}; };
 
@@ -90,23 +118,6 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
             value: model.get('reportType'),
             operator: 'eq'
         });
-
-        console.log('useTitle:', model.get('useTitle'));
-        if (!Ext.isEmpty(model.get('useTitle'))) {
-            filters.push({
-                property: 'document_name',
-                value: model.get('useTitle'),
-                operator: 'eq'
-            });
-        }
-
-        if (!Ext.isEmpty(model.get('document_name_filter'))) {
-            filters.push({
-                property: 'document_name',
-                value: model.get('document_name_filter'),
-                operator: 'eq'
-            });
-        }
 
         extraParams.filter = Ext.JSON.encode(filters);
         extraParams.sort = Ext.JSON.encode(sorters);
@@ -161,28 +172,26 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
     },
 
     onDataStoreLoad: function (store, records, successful, operation, eOpts) {
-        console.log('Panel.onDataStoreLoad');
-        let me = this,
-            model = me.getViewModel(),
-            reporttype = model.get('reportType'),
-            positionTemplate,
-            //typenStore = model.getStore('typen'),
-            //namenStore = model.getStore('namen'),
-            typen = {},
-            names = {};
+        if (!successful) {
+            console.error('Failed to load calculation positions', operation);
+            Ext.Msg.alert('Fehler', 'Die Kalkulationspositionen konnten nicht geladen werden.');
+            return;
+        }
+        this.assignedDocumentTitle = null;
+        this.refreshDocumentFilter(store, this.getViewModel().get('document_name_filter'));
+        this.prepareDocumentPositions(store.getRange());
+    },
 
-
+    prepareDocumentPositions: function (records) {
+        let positionTemplate;
         records.forEach((record) => {
-            typen[record.get('reporting_type')] = record.get('reporting_type');
-            names[record.get('document_name')] = record.get('document_name');
-            console.log('Panel.onDataStoreLoad.records.forEach');
             if (record.get('use_in_offer') == 1) {
-                // model.set('document_name', record.get(reporttype + '_title'))
                 if (Ext.isEmpty(record.get('leistungsbeschreibung'))) {
                     if (positionTemplate === undefined) {
-                        positionTemplate = me.getPositionTemplate();
+                        positionTemplate = this.getPositionTemplate();
                     }
-                    if (me.setDefaultPositionDescription(record, positionTemplate)) {
+                    const wasDirty = record.dirty;
+                    if (this.setDefaultPositionDescription(record, positionTemplate) && !wasDirty) {
                         record.commit();
                     }
                 }
@@ -190,24 +199,8 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
                 if (Ext.isEmpty(record.get('gruppierung'))) {
                     record.set('gruppierung', (new Date()).getTime() + Math.floor(Math.random() * 1000));
                 }
-                if (Ext.isEmpty(model.get('document_name'))) {
-                    model.set('document_name', record.get(reporttype + '_title'))
-                }
             }
-
         });
-
-        //typenStore.loadData(Object.values(typen).map((name) => ({ name: name })));
-        //namenStore.loadData(Object.values(names).map((name) => ({ name: name })));
-        //model.getStore('document_names').loadData(Object.values(names).map((name) => ({ name })));
-
-        // Vorfilterung auf den per Route übergebenen Titel (einmalig, nach dem ersten Load)
-        // me.applyUseTitlePrefilter();
-
-        // this.documentNames(records);
-        // this.gruppenPreise();
-        // this.updateSelectionData();
-
     },
 
     onTextStoreBeforeLoad: function (store, operation, eOpts) {

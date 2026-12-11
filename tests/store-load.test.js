@@ -47,7 +47,7 @@ function loadRecords(template, records) {
             ? { findRecord: () => template == null ? null : record({ template }) }
             : null
     };
-    storeLoad.onDataStoreLoad.call({ ...storeLoad, getViewModel: () => model }, null, records);
+    storeLoad.prepareDocumentPositions.call({ ...storeLoad, getViewModel: () => model }, records);
 }
 
 test('renders the selected template separately for each eligible position', () => {

@@ -23,7 +23,7 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
 
         let model = this.getViewModel(),
             store = model.getStore('data'),
-            modifiedRecords = store.getModifiedRecords();
+            modifiedRecords = this.getChangedCalculationPositions(store);
 
         if (modifiedRecords.length > 0) {
             Ext.Msg.confirm('Änderungen', 'Es gibt ungespeicherte Änderungen. Ohne Speichern fortfahren?', (btn) => {
@@ -112,38 +112,55 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         banner.show();
     },
 
-    onChangeDocumentName: function (field, newValue, oldValue) {
-        console.log('Panel.onChangeDocumentName');
-        let me = this,
-            model = me.getViewModel(),
-            reporttype = model.get('reportType'),
-            store = model.getStore('data');
-
-        if (!store || Ext.isEmpty(newValue)) return;
-
-        // Titel nur überschreiben, wenn der Benutzer das Feld geändert hat –
-        // nicht bei programmatischen Änderungen (z.B. über das Binding beim Store-Load).
-        if (!field.hasFocus) {
-            return;
-        }
-
-        store.getRange().forEach((record) => {
-            if (record.get('use_in_offer') == 1) {
-                record.set(reporttype + '_title', newValue);
-            }
-        });
+    onSelectDocumentName: function (field, record) {
+        const store = this.getViewModel().getStore('data');
+        this.setDocumentFilter(store, record.get('key'));
+        this.prepareDocumentPositions(store.getRange());
     },
 
-    onChangeDocumentNameDD: function (field, newValue, oldValue) {
-        console.log('Panel.onChangeDocumentNameDD');
-        let me = this,
-            model = me.getViewModel(),
-            store = model.getStore('data');
+    onAssignDocumentTitle: function () {
+        const model = this.getViewModel(),
+            store = model.getStore('data'),
+            title = (model.get('document_name') || '').trim(),
+            titleField = this.getDocumentTitleField(),
+            positions = store.getRange().filter(record => record.get('use_in_offer') == 1);
 
-        if (!store || Ext.isEmpty(newValue)) return;
+        if (!model.get('canEditDocumentTitles') || model.get('document_name_filter') !== 'untitled') {
+            Ext.Msg.alert('Dokumenttitel', 'Titel können nur in der Ansicht „Ohne Titel“ zugewiesen werden.');
+        } else if (!title || title.length > 30) {
+            Ext.Msg.alert('Dokumenttitel', 'Bitte geben Sie einen Titel mit 1 bis 30 Zeichen ein.');
+        } else if (!positions.length) {
+            Ext.Msg.alert('Dokumenttitel', 'Bitte aktivieren Sie mindestens eine Position für den Beleg.');
+        } else if (positions.some(record => this.getPositionDocumentTitle(record)) ||
+            this.getAllCalculationPositions(store).some(record =>
+                [this.getPositionDocumentTitle(record), this.getPositionDocumentTitle(record, true)]
+                    .some(name => name.trim().localeCompare(title, 'de', { sensitivity: 'base' }) === 0)
+            )) {
+            Ext.Msg.alert('Dokumenttitel', 'Die Auswahl enthält bereits betitelte Positionen oder der Titel ist vergeben. Entfernen und speichern Sie zuerst die bestehende Zuordnung oder verwenden Sie einen neuen Titel.');
+        } else {
+            positions.forEach(record => record.set(titleField, title));
+            this.assignedDocumentTitle = title;
+            model.set('document_name', title);
+            this.onDataDataChanged();
+        }
+    },
 
-        model.set('document_name_filter', newValue);
-        store.load();
+    onClearDocumentTitle: function () {
+        const model = this.getViewModel(),
+            grid = this.getView().getComponent('westPanel').getComponent('calculationGrid'),
+            titleField = this.getDocumentTitleField(),
+            title = model.get('document_name'),
+            visible = new Set(grid.getStore().getRange()),
+            selection = grid.getSelectionModel().getSelection().filter(record =>
+                visible.has(record) && this.getPositionDocumentTitle(record) === title
+            );
+
+        if (!model.get('canEditDocumentTitles') || !model.get('documentFilterIsNamed') || !selection.length) {
+            Ext.Msg.alert('Dokumenttitel', 'Bitte markieren Sie die Positionen, deren Titel entfernt werden soll.');
+            return;
+        }
+        selection.forEach(record => record.set(titleField, ''));
+        this.onDataDataChanged();
     },
 
     loadStore: function (store) {
@@ -286,10 +303,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         Ext.raise('The typen store is not available in the Panel view model');
     }
     */
-        // Filter für die dynamische Titel-Spalte (reportType + '_title') registrieren,
-        // falls sie nicht zu den Standardspalten gehört. Die Aktivierung der
-        // useTitle-Vorfilterung erfolgt erst nach dem Store-Load (applyUseTitlePrefilter),
-        // da das Grid hier noch nicht gerendert und der Store noch nicht gebunden ist.
         if (!Ext.Array.findBy(filters, (f) => f.dataIndex === titleDataIndex)) {
             filters.push({ dataIndex: titleDataIndex, type: 'list' });
         }
@@ -297,59 +310,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         filters.forEach((filter) => filterPlugin.addFilter(filter));
     },
 
-    applyUseTitlePrefilter: function () {
-        let me = this,
-            model = me.getViewModel(),
-            useTitle = model.get('useTitle');
-
-        if (Ext.isEmpty(useTitle) || me.useTitlePrefilterApplied) return;
-
-        let grid = me.getView().getComponent('westPanel').getComponent('calculationGrid'),
-            filterPlugin = grid.getPlugin('gridfilters'),
-            titleDataIndex = model.get('reportType') + '_title',
-            column = grid.columnManager.getHeaderByDataIndex(titleDataIndex);
-
-        if (!column) return;
-        me.useTitlePrefilterApplied = true;
-
-        // ggf. die Titel-Spalte einblenden
-        if (column.hidden) {
-            column.setVisible(true);
-        }
-
-        let listFilter = column.filter;
-        if (!listFilter || !listFilter.isGridFilter) {
-            filterPlugin.addFilter({
-                dataIndex: titleDataIndex,
-                type: 'list',
-                value: [useTitle],
-                active: true
-            });
-            listFilter = column.filter;
-        }
-
-        if (!listFilter || !listFilter.isGridFilter) return;
-
-        // Direkt am Ext-Listfilter setzen: So wird nicht nur der Store gefiltert,
-        // sondern auch der entsprechende Eintrag im Filtermenü angehakt.
-        listFilter.value = [useTitle];
-        if (listFilter.filter) {
-            listFilter.filter.setValue([useTitle]);
-        }
-        listFilter.setActive(true);
-        if (listFilter.updateStoreFilter) {
-            listFilter.updateStoreFilter();
-        }
-
-        if (!listFilter.menu && listFilter.createMenu) {
-            listFilter.createMenu();
-        } else if (listFilter.menu && listFilter.store && listFilter.createMenuItems) {
-            listFilter.createMenuItems(listFilter.store);
-        }
-        if (listFilter.activateMenu) {
-            listFilter.activateMenu();
-        }
-    },
     groupColors: ['#005A9C', '#9C3212', '#14634C', '#752B80', '#795000', '#444B58', '#8A2347', '#00646E'],
 
     renderGroupColor: function (value, metaData) {
@@ -460,7 +420,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             */
             me.checkCanCreateReport(),
             me.loadStore(model.getStore('adressen')),
-            me.loadStore(model.getStore('document_names')),
             me.loadStore(model.getStore('tualo_allowed_document_colors_rgb')),
             me.loadStore(model.getStore('briefanreden')),
             me.loadStore(model.getStore('tualo_job_offer_text')),

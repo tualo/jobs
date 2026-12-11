@@ -1,5 +1,19 @@
 # Jobs Package
 
+## Dokumenttitel in der Jobverarbeitung
+
+Ein Aufruf mit Dokumenttitel zeigt die Positionen dieses Titels für die
+aktuelle Belegart. Ohne Titel im Aufruf startet die Ansicht mit „Ohne Titel“.
+Sind alle Positionen bereits benannt, bleibt die Ansicht leer, bis ein
+Dokument im Filter ausgewählt wird.
+
+Für Angebot und Rechnung weist „Titel zuweisen“ den eingegebenen Namen den
+sichtbaren, für den Beleg aktivierten Positionen ohne Titel zu. Bereits
+vergebene Namen werden nicht erneut zugewiesen. Mit „Titel der Auswahl
+entfernen“ lösen Sie nur die markierten Positionen aus dem Dokument.
+Erst „Speichern“ übernimmt die Zuordnung; danach sind gelöste Positionen
+unter „Ohne Titel“ zu finden.
+
 Beim Aktivieren von `use_in_offer` wird eine leere Leistungsbeschreibung
 aus dem ausgewaehlten Positionstemplate erzeugt; bestehende Beschreibungen
 bleiben erhalten. Falls das Template keinen Text liefert, gelten dieselben

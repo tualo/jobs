@@ -4,17 +4,19 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-function loadDefinition(file) {
+function loadDefinition(file, options = {}) {
     let definition;
     const Ext = {
         define: (name, value) => { definition = value; },
         isEmpty: value => value == null || value === '' || (Array.isArray(value) && value.length === 0),
-        app: { ViewController: class { } }
+        app: { ViewController: class { } },
+        Msg: { alert: (title, message) => options.alerts.push(message) }
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), {
         Ext,
         console: { log() { }, error() { }, warn() { } },
-        setTimeout
+        setTimeout,
+        fetch: options.fetch
     });
     return definition;
 }
@@ -22,51 +24,121 @@ function loadDefinition(file) {
 function record(data) {
     return {
         data: { ...data },
+        modified: {},
         get(name) { return this.data[name]; },
-        set(name, value) { this.data[name] = value; }
+        set(name, value) {
+            if (!this.isModified(name)) this.modified[name] = this.data[name];
+            this.data[name] = value;
+            this.dirty = true;
+        },
+        isModified(name) { return Object.hasOwn(this.modified, name); },
+        getData() { return { ...this.data }; },
+        commit() { this.modified = {}; this.dirty = false; }
     };
 }
 
-function makeModel(values, store) {
-    return {
+function setup(rows, initial = {}) {
+    const records = rows.map(record);
+    const alerts = [];
+    const requests = [];
+    const values = { reportType: 'angebot', canEditDocumentTitles: true, document_name_filter: null, ...initial };
+    const source = { getRange: () => records };
+    let predicate = () => true;
+    let choices;
+    const store = {
+        addFilter(filter) { predicate = filter.filterFn; },
+        getRange: () => records.filter(predicate),
+        getData: () => ({ getSource: () => source })
+    };
+    const model = {
         get: name => values[name],
         set: (name, value) => { values[name] = value; },
-        getStore: () => store
+        getStore: name => name === 'data' ? store : { loadData(data) { choices = Array.from(data); } }
     };
+    const grid = {
+        getStore: () => store,
+        getSelectionModel: () => ({ getSelection: () => grid.selection })
+    };
+    const scope = {
+        ...loadDefinition('src/js/lazy/v2/controller/Panel.js', { alerts }),
+        ...loadDefinition('src/js/lazy/v2/mixins/StoreLoad.js'),
+        ...loadDefinition('src/js/lazy/v2/mixins/Save.js', {
+            alerts,
+            fetch: async (url, request) => {
+                requests.push(JSON.parse(request.body));
+                return { ok: true, json: async () => ({ success: true }) };
+            }
+        }),
+        getViewModel: () => model,
+        getView: () => ({ setLoading() {}, getComponent: () => ({ getComponent: () => grid }) }),
+        prepareDocumentPositions() {},
+        onDataDataChanged() {},
+        syncStore: async () => {}
+    };
+    scope.onDataStoreLoad(store, records, true);
+    return { scope, records, values, store, choices, alerts, grid, requests };
 }
 
-const controller = loadDefinition('src/js/lazy/v2/controller/Panel.js');
-
-test('v2 controller defines the document name change handlers referenced by the view', () => {
-    assert.equal(typeof controller.onChangeDocumentName, 'function');
-    assert.equal(typeof controller.onChangeDocumentNameDD, 'function');
+test('opens the routed title for the current report type and lets the user switch filters', () => {
+    const { scope, values, store, choices } = setup([
+        { id: 1, angebot_title: 'Andere', rechnung_title: 'Rechnung A' },
+        { id: 2, angebot_title: 'Rechnung A', rechnung_title: 'Rechnung B' },
+        { id: 3, angebot_title: 'Andere', rechnung_title: null }
+    ], { reportType: 'rechnung', useTitle: 'Rechnung A' });
+    assert.equal(values.document_name_filter, 'title:Rechnung A');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
+    scope.onSelectDocumentName(null, record(choices.find(choice => choice.name === 'Rechnung B')));
+    assert.equal(values.document_name, 'Rechnung B');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [2]);
 });
 
-test('onChangeDocumentName sets the report type title on offer positions only', () => {
-    const records = [
-        record({ use_in_offer: 1, angebot_title: 'Alt' }),
-        record({ use_in_offer: 0, angebot_title: 'Alt' })
-    ];
-    const store = { getRange: () => records };
-    const model = makeModel({ reportType: 'angebot' }, store);
-
-    controller.onChangeDocumentName.call({ getViewModel: () => model }, null, 'Neu', 'Alt');
-
-    assert.equal(records[0].get('angebot_title'), 'Neu');
-    assert.equal(records[1].get('angebot_title'), 'Alt');
+test('defaults to null and empty titles, but waits for a choice if all positions have titles', () => {
+    const titled = { id: 1, angebot_title: 'A' };
+    const result = setup([titled, { id: 2, angebot_title: null }, { id: 3, angebot_title: '' }]);
+    assert.equal(result.values.document_name_filter, 'untitled');
+    assert.deepEqual(result.store.getRange().map(row => row.get('id')), [2, 3]);
+    const namedOnly = setup([titled]);
+    assert.equal(namedOnly.values.document_name_filter, null);
+    assert.deepEqual(namedOnly.store.getRange(), []);
+    assert.deepEqual(namedOnly.choices.map(choice => choice.name), ['Ohne Titel', 'A']);
 });
 
-test('onChangeDocumentNameDD updates the filter and reloads the store', () => {
-    let loaded = 0;
-    const store = { getRange: () => [], load: () => { loaded++; } };
-    const values = { reportType: 'angebot' };
-    const model = makeModel(values, store);
-    const scope = { getViewModel: () => model };
+test('assignment blocks existing names and leaves excluded and already titled positions untouched', async () => {
+    const { scope, values, records, store, alerts, requests } = setup([
+        { id: 1, use_in_offer: 1, angebot_title: null, rechnung_title: 'Rechnung' },
+        { id: 2, use_in_offer: 0, angebot_title: '' },
+        { id: 3, use_in_offer: 1, angebot_title: 'Alt' }
+    ]);
+    values.document_name = ' alt ';
+    scope.onAssignDocumentTitle();
+    assert.equal(records[0].get('angebot_title'), null);
+    assert.match(alerts[0], /vergeben/);
 
-    controller.onChangeDocumentNameDD.call(scope, null, 'Angebot 1', null);
-    assert.equal(values.document_name_filter, 'Angebot 1');
-    assert.equal(loaded, 1);
+    values.document_name = ' Neu ';
+    scope.onAssignDocumentTitle();
+    assert.deepEqual(records.map(row => row.get('angebot_title')), ['Neu', '', 'Alt']);
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1, 2]);
+    await scope.onSave();
+    assert.deepEqual(requests, [[{ id: 1, use_in_offer: 1, angebot_title: 'Neu' }]]);
+    assert.equal(values.document_name_filter, 'title:Neu');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
+});
 
-    controller.onChangeDocumentNameDD.call(scope, null, '', 'Angebot 1');
-    assert.equal(loaded, 1, 'empty values must not trigger a reload');
+test('clearing saves only the current title of selected rows, even after changing filters', async () => {
+    const { scope, records, grid, store, requests } = setup([
+        { id: 1, angebot_title: 'Alt', rechnung_title: 'Unverändert' },
+        { id: 2, angebot_title: 'Alt' },
+        { id: 3, angebot_title: 'Anders' }
+    ], { useTitle: 'Alt' });
+    grid.selection = [records[0], records[2]];
+    scope.onClearDocumentTitle();
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1, 2]);
+    assert.deepEqual(records.map(row => row.get('angebot_title')), ['', 'Alt', 'Anders']);
+
+    scope.setDocumentFilter(store, 'title:Anders');
+    records[2].set('anzahl', 5);
+    await scope.onSave();
+    assert.deepEqual(requests, [[{ id: 3, anzahl: 5 }], [{ id: 1, angebot_title: '' }]]);
+    scope.setDocumentFilter(store, 'untitled');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
 });

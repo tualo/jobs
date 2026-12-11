@@ -19,7 +19,9 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
         renderedTemplate: '',
         selectedAggregation: 'sum',
         document_name: '',
-        document_name_filter: '',
+        document_name_filter: null,
+        documentFilterReady: false,
+        documentFilterIsNamed: false,
         selectedSum: 0,
         selectedMenge: 1,
         show_nettotal: 1,
@@ -98,8 +100,8 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
             }
             // Ungespeicherte Änderungen blockieren nur Belegarten, bei denen Speichern möglich ist;
             // bei den übrigen entstehen durch das automatische Text-Rendering immer Änderungen.
-            if (get('reportType') == 'angebot' || get('reportType') == 'rechnung') {
-                return get('modifiedRows') > 0;
+            if (get('canEditDocumentTitles')) {
+                return !get('documentFilterIsNamed') || get('modifiedRows') > 0;
             }
             return false;
         },
@@ -124,13 +126,19 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
             ) {
                 return 'Es gibt ungespeicherte Änderungen in der Kalkulation.';
             }
+            if (get('canEditDocumentTitles') && !get('documentFilterIsNamed')) {
+                return 'Wählen Sie ein Dokument mit gespeichertem Titel aus.';
+            }
             return '';
         },
-        document_names_displayField: function (get) {
-            return get('reportType') + '_title';
+        canEditDocumentTitles: function (get) {
+            return ['angebot', 'rechnung'].includes(get('reportType'));
         },
-        document_names_valueField: function (get) {
-            return get('reportType') + '_title';
+        documentNameReadOnly: function (get) {
+            return !get('document_name_filter') || (get('canEditDocumentTitles') && get('documentFilterIsNamed'));
+        },
+        disableClearDocumentTitle: function (get) {
+            return !get('documentFilterIsNamed') || !get('selectedRows');
         },
     },
     stores: {
@@ -152,15 +160,7 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
         },
 
         document_names: {
-
-            type: 'view_document_names_store',
-            // ******
-            autoLoad: false,
-            autoSync: false,
-            pageSize: 100000,
-            listeners: {
-                beforeload: 'onDocumentNamesStoreBeforeLoad',
-            }
+            fields: ['key', 'name']
         },
 
         data: {
@@ -366,32 +366,6 @@ Ext.define('Tualo.jobs.lazy.v2.models.Panel', {
                 load: 'onColorStoreLoad'
             }
 
-        },
-
-        document_names: {
-
-            type: 'view_document_names_store',
-            // ******
-            autoLoad: false,
-            autoSync: false,
-            pageSize: 100000,
-            listeners: {
-                beforeload: 'onDocumentNamesStoreBeforeLoad',
-            }
-        },
-
-        data: {
-            type: 'view_job_calculation_to_report_store',
-            // ******
-            autoLoad: false,
-            autoSync: false,
-            pageSize: 100000,
-            listeners: {
-                beforeload: 'onDataStoreBeforeLoad',
-                load: 'onDataStoreLoad',
-                datachanged: 'onDataDataChanged',
-                // update: 'onDataUpdate'
-            }
         },
 
         tualo_job: {
