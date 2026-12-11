@@ -108,6 +108,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                         {
                             xtype: 'textfield',
                             fieldLabel: 'Dokument',
+
                             labelWidth: 65,
                             flex: 1,
 
@@ -118,24 +119,31 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                             listeners: {
                                 change: 'onFormFieldChanged'
                             }
+                        },
+                        {
+                            text: 'Titel zuweisen',
+                            bind: {
+                                disabled: '{documentNameReadOnly}',
+                                hidden: '{!canEditDocumentTitles}'
+                            },
+                            handler: 'onAssignDocumentTitle'
+                        },
+                        {
+                            text: 'Titel der Auswahl entfernen',
+                            tooltip: 'Nach dem Speichern finden Sie die markierten Positionen unter „Ohne Titel“.',
+                            bind: {
+                                disabled: '{disableClearDocumentTitle}',
+                                hidden: '{!canEditDocumentTitles}'
+                            },
+                            handler: 'onClearDocumentTitle'
                         }
-                    ],
+                    ]/*,
                     bbar: {
                         bind: { hidden: '{!canEditDocumentTitles}' },
                         items: [
-                            {
-                                text: 'Titel zuweisen',
-                                bind: { disabled: '{documentNameReadOnly}' },
-                                handler: 'onAssignDocumentTitle'
-                            },
-                            {
-                                text: 'Titel der Auswahl entfernen',
-                                tooltip: 'Nach dem Speichern finden Sie die markierten Positionen unter „Ohne Titel“.',
-                                bind: { disabled: '{disableClearDocumentTitle}' },
-                                handler: 'onClearDocumentTitle'
-                            }
+                            
                         ]
-                    }
+                    }*/
                 },
                 {
                     flex: 1,
