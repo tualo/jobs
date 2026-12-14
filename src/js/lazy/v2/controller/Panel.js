@@ -123,7 +123,11 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             store = model.getStore('data'),
             title = (model.get('document_name') || '').trim(),
             titleField = this.getDocumentTitleField(),
-            positions = store.getRange().filter(record => record.get('use_in_offer') == 1);
+            grid = this.getView().getComponent('westPanel').getComponent('calculationGrid'),
+            selected = new Set(grid.getSelectionModel().getSelection()),
+            positions = store.getRange().filter(record =>
+                record.get('use_in_offer') == 1 && (!selected.size || selected.has(record))
+            );
 
         if (!model.get('canEditDocumentTitles') || model.get('document_name_filter') !== 'untitled') {
             Ext.Msg.alert('Dokumenttitel', 'Titel können nur in der Ansicht „Ohne Titel“ zugewiesen werden.');
@@ -133,14 +137,12 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             Ext.Msg.alert('Dokumenttitel', 'Bitte aktivieren Sie mindestens eine Position für den Beleg.');
         } else if (positions.some(record => this.getPositionDocumentTitle(record)) ||
             this.getAllCalculationPositions(store).some(record =>
-                [this.getPositionDocumentTitle(record), this.getPositionDocumentTitle(record, true)]
-                    .some(name => name.trim().localeCompare(title, 'de', { sensitivity: 'base' }) === 0)
+                this.getPositionDocumentTitle(record).trim().localeCompare(title, 'de', { sensitivity: 'base' }) === 0
             )) {
-            Ext.Msg.alert('Dokumenttitel', 'Die Auswahl enthält bereits betitelte Positionen oder der Titel ist vergeben. Entfernen und speichern Sie zuerst die bestehende Zuordnung oder verwenden Sie einen neuen Titel.');
+            Ext.Msg.alert('Dokumenttitel', 'Der Titel ist vergeben. Entfernen Sie zuerst alle bestehenden Zuordnungen oder verwenden Sie einen neuen Titel.');
         } else {
             positions.forEach(record => record.set(titleField, title));
-            this.assignedDocumentTitle = title;
-            model.set('document_name', title);
+            this.refreshDocumentFilter(store, 'title:' + title);
             this.onDataDataChanged();
         }
     },
@@ -148,10 +150,12 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
     onClearDocumentTitle: function () {
         const model = this.getViewModel(),
             grid = this.getView().getComponent('westPanel').getComponent('calculationGrid'),
+            store = grid.getStore(),
+            selectionModel = grid.getSelectionModel(),
             titleField = this.getDocumentTitleField(),
             title = model.get('document_name'),
-            visible = new Set(grid.getStore().getRange()),
-            selection = grid.getSelectionModel().getSelection().filter(record =>
+            visible = new Set(store.getRange()),
+            selection = selectionModel.getSelection().filter(record =>
                 visible.has(record) && this.getPositionDocumentTitle(record) === title
             );
 
@@ -159,7 +163,13 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             Ext.Msg.alert('Dokumenttitel', 'Bitte markieren Sie die Positionen, deren Titel entfernt werden soll.');
             return;
         }
-        selection.forEach(record => record.set(titleField, ''));
+        selection.forEach(record => {
+            const undoAssignment = record.isModified(titleField) && !this.getPositionDocumentTitle(record, true);
+            record.set(titleField, undoAssignment ? record.modified[titleField] : '');
+        });
+        this.refreshDocumentFilter(store, 'untitled');
+        const remainingVisible = new Set(store.getRange());
+        selectionModel.select(selection.filter(record => remainingVisible.has(record)));
         this.onDataDataChanged();
     },
 

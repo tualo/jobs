@@ -123,6 +123,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                         {
                             text: 'Titel zuweisen',
                             xtype: 'button',
+                            tooltip: 'Benennt die markierten aktiven Positionen, ohne Auswahl alle sichtbaren aktiven Positionen.',
                             bind: {
                                 disabled: '{documentNameReadOnly}',
                                 hidden: '{!canEditDocumentTitles}'
@@ -134,7 +135,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                             flex: 1,
                             xtype: 'button',
                             text: 'Titel der Auswahl entfernen',
-                            tooltip: 'Nach dem Speichern finden Sie die markierten Positionen unter „Ohne Titel“.',
+                            tooltip: 'Verschiebt markierte Positionen sofort nach „Ohne Titel“. Dauerhaft wird die Änderung beim Speichern.',
                             bind: {
                                 disabled: '{disableClearDocumentTitle}',
                                 hidden: '{!canEditDocumentTitles}'

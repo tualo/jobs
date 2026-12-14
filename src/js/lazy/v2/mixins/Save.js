@@ -58,7 +58,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
             titledEdits = positions.filter(record => record.isModified(titleField)),
             otherEdits = positions.filter(record => !record.isModified(titleField));
 
-        if (model.get('reportType') === 'angebot' && [...positions, ...calcStore.getRange()].some(record =>
+        if (model.get('reportType') === 'angebot' && positions.some(record =>
             record.get('use_in_offer') == 1 &&
             !this.getPositionDocumentTitle(record) &&
             !this.getPositionDocumentTitle(record, true)
@@ -74,14 +74,6 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
                 if (!batch.length) continue;
                 await this.saveCalculationPositions(batch, titleField, batch === titledEdits);
                 batch.forEach(record => record.commit());
-            }
-            if (titledEdits.length) {
-                let key = model.get('document_name_filter');
-                if (key === 'untitled' && this.assignedDocumentTitle) {
-                    key = 'title:' + this.assignedDocumentTitle;
-                }
-                this.assignedDocumentTitle = null;
-                this.refreshDocumentFilter(calcStore, key);
             }
             view.setLoading('Texte werden gespeichert...');
             await this.syncStore(this.getTextStore());

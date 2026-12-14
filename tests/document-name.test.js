@@ -15,6 +15,7 @@ function loadDefinition(file, options = {}) {
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), {
         Ext,
         console: { log() { }, error() { }, warn() { } },
+        document: { activeElement: null },
         setTimeout,
         fetch: options.fetch
     });
@@ -28,8 +29,9 @@ function record(data) {
         get(name) { return this.data[name]; },
         set(name, value) {
             if (!this.isModified(name)) this.modified[name] = this.data[name];
+            if (this.modified[name] === value) delete this.modified[name];
             this.data[name] = value;
-            this.dirty = true;
+            this.dirty = Object.keys(this.modified).length > 0;
         },
         isModified(name) { return Object.hasOwn(this.modified, name); },
         getData() { return { ...this.data }; },
@@ -48,20 +50,30 @@ function setup(rows, initial = {}) {
     const store = {
         addFilter(filter) { predicate = filter.filterFn; },
         getRange: () => records.filter(predicate),
+        getModifiedRecords: () => records.filter(row => row.dirty),
         getData: () => ({ getSource: () => source })
     };
     const model = {
         get: name => values[name],
         set: (name, value) => { values[name] = value; },
-        getStore: name => name === 'data' ? store : { loadData(data) { choices = Array.from(data); } }
+        getStore(name) {
+            if (name === 'data') return store;
+            if (name === 'document_names') return { loadData(data) { choices = Array.from(data); } };
+            return { getModifiedRecords: () => [] };
+        }
     };
     const grid = {
+        selection: [],
         getStore: () => store,
-        getSelectionModel: () => ({ getSelection: () => grid.selection })
+        getSelectionModel: () => ({
+            getSelection: () => grid.selection,
+            select: records => { grid.selection = Array.from(records); }
+        })
     };
     const scope = {
         ...loadDefinition('src/js/lazy/v2/controller/Panel.js', { alerts }),
         ...loadDefinition('src/js/lazy/v2/mixins/StoreLoad.js'),
+        ...loadDefinition('src/js/lazy/v2/mixins/DataChange.js'),
         ...loadDefinition('src/js/lazy/v2/mixins/Save.js', {
             alerts,
             fetch: async (url, request) => {
@@ -70,9 +82,14 @@ function setup(rows, initial = {}) {
             }
         }),
         getViewModel: () => model,
-        getView: () => ({ setLoading() {}, getComponent: () => ({ getComponent: () => grid }) }),
+        getView: () => ({
+            setLoading() {},
+            getComponent: name => ({
+                getComponent: () => name === 'westPanel' ? grid : { getStageElement: () => ({ contains: () => false }) }
+            })
+        }),
         prepareDocumentPositions() {},
-        onDataDataChanged() {},
+        renderPreview() {},
         syncStore: async () => {}
     };
     scope.onDataStoreLoad(store, records, true);
@@ -117,7 +134,9 @@ test('assignment blocks existing names and leaves excluded and already titled po
     values.document_name = ' Neu ';
     scope.onAssignDocumentTitle();
     assert.deepEqual(records.map(row => row.get('angebot_title')), ['Neu', '', 'Alt']);
-    assert.deepEqual(store.getRange().map(row => row.get('id')), [1, 2]);
+    assert.equal(values.document_name_filter, 'title:Neu');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
+    assert.equal(values.modifiedRows, 1);
     await scope.onSave();
     assert.deepEqual(requests, [[{ id: 1, use_in_offer: 1, angebot_title: 'Neu' }]]);
     assert.equal(values.document_name_filter, 'title:Neu');
@@ -125,14 +144,15 @@ test('assignment blocks existing names and leaves excluded and already titled po
 });
 
 test('clearing saves only the current title of selected rows, even after changing filters', async () => {
-    const { scope, records, grid, store, requests } = setup([
+    const { scope, values, records, grid, store, requests } = setup([
         { id: 1, use_in_offer: 1, angebot_title: 'Alt', rechnung_title: 'Unverändert' },
         { id: 2, angebot_title: 'Alt' },
         { id: 3, angebot_title: 'Anders' }
     ], { useTitle: 'Alt' });
     grid.selection = [records[0], records[2]];
     scope.onClearDocumentTitle();
-    assert.deepEqual(store.getRange().map(row => row.get('id')), [1, 2]);
+    assert.equal(values.document_name_filter, 'untitled');
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
     assert.deepEqual(records.map(row => row.get('angebot_title')), ['', 'Alt', 'Anders']);
 
     scope.setDocumentFilter(store, 'title:Anders');
@@ -141,6 +161,58 @@ test('clearing saves only the current title of selected rows, even after changin
     assert.deepEqual(requests, [[{ id: 3, anzahl: 5 }], [{ id: 1, use_in_offer: 1, angebot_title: '' }]]);
     scope.setDocumentFilter(store, 'untitled');
     assert.deepEqual(store.getRange().map(row => row.get('id')), [1]);
+});
+
+test('a released name can be reassigned before saving only when no other position still holds it', async () => {
+    const { scope, values, records, grid, store, alerts, requests } = setup([
+        { id: 1, use_in_offer: 1, angebot_title: 'Alt' },
+        { id: 2, use_in_offer: 1, angebot_title: 'Alt' },
+        { id: 3, use_in_offer: 1, angebot_title: '' }
+    ], { useTitle: 'Alt' });
+    grid.selection = [records[0]];
+    scope.onClearDocumentTitle();
+    assert.deepEqual(grid.selection, [records[0]]);
+    values.document_name = 'Alt';
+    scope.onAssignDocumentTitle();
+    assert.match(alerts[0], /vergeben/);
+
+    scope.setDocumentFilter(store, 'title:Alt');
+    grid.selection = [records[1]];
+    scope.onClearDocumentTitle();
+    values.document_name = 'Alt';
+    scope.onAssignDocumentTitle();
+    assert.deepEqual(store.getRange().map(row => row.get('id')), [2]);
+    assert.deepEqual(requests, []);
+
+    await scope.onSave();
+    assert.deepEqual(requests, [[{ id: 1, use_in_offer: 1, angebot_title: '' }]]);
+    assert.deepEqual(records.map(row => row.get('angebot_title')), ['', 'Alt', '']);
+});
+
+test('a renamed selection saves directly without writing other untitled positions', async () => {
+    const { scope, values, records, grid, requests } = setup([
+        { id: 1, use_in_offer: 1, angebot_title: 'Alt' },
+        { id: 2, use_in_offer: 1, angebot_title: null }
+    ], { useTitle: 'Alt' });
+    grid.selection = [records[0]];
+    scope.onClearDocumentTitle();
+    values.document_name = 'Neu';
+    scope.onAssignDocumentTitle();
+    assert.equal(values.document_name_filter, 'title:Neu');
+
+    await scope.onSave();
+    assert.deepEqual(requests, [[{ id: 1, use_in_offer: 1, angebot_title: 'Neu' }]]);
+    assert.equal(records[1].get('angebot_title'), null);
+});
+
+test('clearing an unsaved assignment restores the original unset title', () => {
+    const { scope, values, records, grid } = setup([{ id: 1, use_in_offer: 1, angebot_title: null }]);
+    values.document_name = 'Neu';
+    scope.onAssignDocumentTitle();
+    grid.selection = records;
+    scope.onClearDocumentTitle();
+    assert.equal(records[0].get('angebot_title'), null);
+    assert.equal(values.modifiedRows, 0);
 });
 
 test('saving active offer positions requires an assigned title even after switching filters', async () => {

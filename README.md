@@ -7,12 +7,15 @@ aktuelle Belegart. Ohne Titel im Aufruf startet die Ansicht mit „Ohne Titel“
 Sind alle Positionen bereits benannt, bleibt die Ansicht leer, bis ein
 Dokument im Filter ausgewählt wird.
 
-Für Angebot und Rechnung weist „Titel zuweisen“ den eingegebenen Namen den
-sichtbaren, für den Beleg aktivierten Positionen ohne Titel zu. Bereits
-vergebene Namen werden nicht erneut zugewiesen. Mit „Titel der Auswahl
-entfernen“ lösen Sie nur die markierten Positionen aus dem Dokument.
-Erst „Speichern“ übernimmt die Zuordnung; danach sind gelöste Positionen
-unter „Ohne Titel“ zu finden.
+Für Angebot und Rechnung benennt „Titel zuweisen“ die markierten, für den
+Beleg aktivierten Positionen ohne Titel. Ohne Markierung werden alle
+sichtbaren aktiven Positionen benannt. Die Ansicht wechselt direkt zum
+zugewiesenen Titel.
+
+„Titel der Auswahl entfernen“ wechselt sofort zu „Ohne Titel“ und markiert
+dort die gelösten Positionen. Eine erneute Titelvergabe ist ohne
+Zwischenspeichern möglich. Ein Name wird erst wieder frei, wenn ihn keine
+andere Position mehr trägt. „Speichern“ übernimmt die Änderungen dauerhaft.
 Aktive Angebotspositionen ohne bisherigen Titel können erst gespeichert werden,
 wenn ihnen ein Dokumentname zugewiesen wurde. Das bewusste Entfernen eines
 bestehenden Titels bleibt speicherbar.

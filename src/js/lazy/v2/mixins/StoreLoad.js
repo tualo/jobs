@@ -61,14 +61,13 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
         model.set('document_name', title);
         store.addFilter({
             id: 'jobDocumentTitle',
-            // Zugehörigkeit erst nach dem Speichern ändern, damit die Zeilen bis dahin sichtbar bleiben.
-            filterFn: record => key !== null && this.getPositionDocumentTitle(record, true) === title
+            filterFn: record => key !== null && this.getPositionDocumentTitle(record) === title
         });
     },
 
     refreshDocumentFilter: function (store, preferredKey) {
         const model = this.getViewModel(),
-            titles = new Set(this.getAllCalculationPositions(store).map(record => this.getPositionDocumentTitle(record, true))),
+            titles = new Set(this.getAllCalculationPositions(store).map(record => this.getPositionDocumentTitle(record))),
             useTitle = !model.get('documentFilterReady') && model.get('useTitle'),
             options = [{ key: 'untitled', name: 'Ohne Titel' }];
 
@@ -177,7 +176,6 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
             Ext.Msg.alert('Fehler', 'Die Kalkulationspositionen konnten nicht geladen werden.');
             return;
         }
-        this.assignedDocumentTitle = null;
         this.refreshDocumentFilter(store, this.getViewModel().get('document_name_filter'));
         this.prepareDocumentPositions(store.getRange());
     },
