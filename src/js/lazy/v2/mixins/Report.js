@@ -51,6 +51,8 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Report', {
 
         range.forEach((record) => {
             let localRecord = { ...record.data };
+            delete localRecord.angebot_address_snapshot;
+            delete localRecord.rechnung_address_snapshot;
             console.log(record.get('use_in_offer'))
             if (record.get('use_in_offer') == 0) return;
 
@@ -412,7 +414,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Report', {
             report_taxes.push({
                 "_prio": 90000,
                 "cssattr": "totalnet",
-                "text": "Gesamt:",
+                "text": "Gesamtbetrag:",
                 "wert": Tualo.tualojs.Format.Renderer.euroRenderer(sum_net)
             });
         } else {
@@ -454,6 +456,7 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Report', {
 
 
         reportTemplate.document_name = model.get('document_name');
+        reportTemplate.address = this.getDocumentAddress().address;
         reportTemplate.report_taxes = report_taxes;
         reportTemplate.texts = texts_array;
         reportTemplate.positions = positions;

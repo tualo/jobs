@@ -10,12 +10,16 @@ function loadDefinition(file, options = {}) {
         define: (name, value) => { definition = value; },
         isEmpty: value => value == null || value === '' || (Array.isArray(value) && value.length === 0),
         app: { ViewController: class { } },
+        util: { Format: { date: () => '2026-12-14' } },
+        create: options.create,
+        String: { htmlEncode: value => String(value).replace(/</g, '&lt;') },
         Msg: { alert: (title, message) => options.alerts.push(message) }
     };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), {
         Ext,
         console: { log() { }, error() { }, warn() { } },
         document: { activeElement: null },
+        Tualo: { tualojs: { Format: { Renderer: { euroRenderer: String } } } },
         setTimeout,
         fetch: options.fetch
     });
@@ -39,10 +43,12 @@ function record(data) {
     };
 }
 
-function setup(rows, initial = {}) {
+function setup(rows, initial = {}, addresses = []) {
     const records = rows.map(record);
     const alerts = [];
     const requests = [];
+    const addressRequests = [];
+    const picker = {};
     const values = { reportType: 'angebot', canEditDocumentTitles: true, document_name_filter: null, ...initial };
     const source = { getRange: () => records };
     let predicate = () => true;
@@ -51,7 +57,7 @@ function setup(rows, initial = {}) {
         addFilter(filter) { predicate = filter.filterFn; },
         getRange: () => records.filter(predicate),
         getModifiedRecords: () => records.filter(row => row.dirty),
-        getData: () => ({ getSource: () => source })
+        getData: () => ({ getSource: () => source, items: records.filter(predicate) })
     };
     const model = {
         get: name => values[name],
@@ -59,7 +65,7 @@ function setup(rows, initial = {}) {
         getStore(name) {
             if (name === 'data') return store;
             if (name === 'document_names') return { loadData(data) { choices = Array.from(data); } };
-            return { getModifiedRecords: () => [] };
+            return { getModifiedRecords: () => [], getRange: () => [] };
         }
     };
     const grid = {
@@ -71,7 +77,21 @@ function setup(rows, initial = {}) {
         })
     };
     const scope = {
-        ...loadDefinition('src/js/lazy/v2/controller/Panel.js', { alerts }),
+        ...loadDefinition('src/js/lazy/v2/controller/Panel.js', {
+            alerts,
+            fetch: async url => {
+                addressRequests.push(url);
+                return { ok: true, json: async () => ({ success: true, addresses }) };
+            },
+            create: (type, config) => {
+                picker.config = config;
+                return {
+                    show() {},
+                    close() {},
+                    down: () => ({ getSelection: () => record(config.items[1].store.data[picker.selection]) })
+                };
+            }
+        }),
         ...loadDefinition('src/js/lazy/v2/mixins/StoreLoad.js'),
         ...loadDefinition('src/js/lazy/v2/mixins/DataChange.js'),
         ...loadDefinition('src/js/lazy/v2/mixins/Save.js', {
@@ -84,6 +104,7 @@ function setup(rows, initial = {}) {
         getViewModel: () => model,
         getView: () => ({
             setLoading() {},
+            getViewModel: () => model,
             getComponent: name => ({
                 getComponent: () => name === 'westPanel' ? grid : { getStageElement: () => ({ contains: () => false }) }
             })
@@ -93,7 +114,7 @@ function setup(rows, initial = {}) {
         syncStore: async () => {}
     };
     scope.onDataStoreLoad(store, records, true);
-    return { scope, records, values, store, choices, alerts, grid, requests };
+    return { scope, records, values, store, choices, alerts, grid, requests, addressRequests, picker };
 }
 
 test('opens the routed title for the current report type and lets the user switch filters', () => {
@@ -235,4 +256,92 @@ test('saving active offer positions requires an assigned title even after switch
     assert.match(alerts[2], /Dokumentnamen/);
     assert.deepEqual(requests, []);
     assert.equal(records[0].dirty, true);
+});
+
+test('chooses, saves and reloads an address snapshot only for the current titled document and report type', async () => {
+    const standard = 'Standard\nHauptstraße 1',
+        address = 'Filiale\nNebenstraße 2\n12345 Stadt',
+        invoiceSnapshot = JSON.stringify({ recipient: 'K/42', address: 'Rechnungsanschrift' }),
+        otherSnapshot = JSON.stringify({ recipient: 'K/42', address: 'Andere Anschrift' }),
+        { scope, values, records, store, requests, addressRequests, picker } = setup([
+            { id: 1, angebot_title: 'A', rechnung_address_snapshot: invoiceSnapshot },
+            { id: 2, angebot_title: 'A' },
+            { id: 3, angebot_title: 'B', angebot_address_snapshot: otherSnapshot }
+        ], {
+            useTitle: 'A',
+            blgConfig: record({ adress_bezug: 'adressen' }),
+            job: record({ kundennummer: 'K/42' }),
+            address: standard
+        }, [address]);
+    assert.equal(scope.getDocumentAddress().address, standard);
+    await scope.onChooseDocumentAddress();
+    assert.deepEqual(addressRequests, ['./jobs/additional-address/angebot?recipient=K%2F42']);
+    picker.selection = 1;
+    picker.config.buttons.at(-1).handler();
+    assert.equal(scope.getDocumentAddress().address, address);
+    await scope.onSave();
+    const snapshot = JSON.stringify({ recipient: 'K/42', address });
+    assert.deepEqual(requests, [[
+        { id: 1, angebot_address_snapshot: snapshot },
+        { id: 2, angebot_address_snapshot: snapshot }
+    ]]);
+    assert.equal(records[0].get('rechnung_address_snapshot'), invoiceSnapshot);
+
+    scope.setDocumentFilter(store, 'title:B');
+    assert.equal(scope.getDocumentAddress().address, 'Andere Anschrift');
+    scope.setDocumentFilter(store, 'title:A');
+    const reopened = setup(records.map(row => row.getData()), { ...values, documentFilterReady: false }, []);
+    assert.equal(reopened.scope.getDocumentAddress().address, address);
+    await reopened.scope.onChooseDocumentAddress();
+    assert.equal(reopened.picker.config.items[1].value, 1, 'keeps the saved choice after a change in the address book');
+    reopened.picker.selection = 0;
+    reopened.picker.config.buttons.at(-1).handler();
+    await reopened.scope.onSave();
+    assert.equal(reopened.scope.getDocumentAddress().address, standard);
+    assert.deepEqual(reopened.requests, [[{ id: 1, angebot_address_snapshot: '' }, { id: 2, angebot_address_snapshot: '' }]]);
+});
+
+test('rejects a stored address for another recipient and discards it when removing the title', async () => {
+    const { scope, values, records, grid, requests, alerts } = setup([
+        { id: 1, use_in_offer: 1, rechnung_title: 'A', rechnung_address_snapshot: JSON.stringify({ recipient: 'old', address: 'Alte Anschrift' }) }
+    ], {
+        reportType: 'rechnung',
+        useTitle: 'A',
+        blgConfig: record({ adress_bezug: 'projekte' }),
+        empfaenger: record({ referencenr: 'new' }),
+        address: 'Standard'
+    });
+
+    assert.equal(scope.getDocumentAddress().address, 'Standard');
+    await scope.saveReport();
+    assert.match(alerts[0], /anderen Empfänger/);
+    assert.deepEqual(requests, []);
+    grid.selection = records;
+    scope.onClearDocumentTitle();
+    await scope.onSave();
+    assert.equal(values.document_name_filter, 'untitled');
+    assert.deepEqual(requests, [[{ id: 1, use_in_offer: 1, rechnung_title: '', rechnung_address_snapshot: '' }]]);
+});
+
+test('the generated report uses the chosen address without changing its recipient reference', () => {
+    const address = 'Filiale\nNebenstraße 2',
+        { scope } = setup([{
+            id: 1,
+            use_in_offer: 0,
+            rechnung_title: 'A',
+            rechnung_address_snapshot: JSON.stringify({ recipient: 'K/42', address })
+        }], {
+            reportType: 'rechnung',
+            useTitle: 'A',
+            blgConfig: record({ adress_bezug: 'projekte' }),
+            empfaenger: record({ referencenr: 'K/42' }),
+            customer: record({ zahlungsziel: 14 }),
+            address: 'Standard',
+            reportTemplate: {}
+        }),
+        reportMixin = loadDefinition('src/js/lazy/v2/mixins/Report.js'),
+        report = reportMixin.getReport.call({ ...scope, gruppenPreise() {} }, true);
+    assert.equal(report.address, address);
+    assert.equal(report.referencenr, 'K/42');
+    assert.equal(report.kundennummer, 'K/42');
 });

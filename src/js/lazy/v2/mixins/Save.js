@@ -26,6 +26,10 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
                 Ext.Msg.alert('Dokumenttitel', 'Speichern Sie zuerst die Kalkulation und wählen Sie ein Dokument mit passenden Positionen aus.');
                 return;
             }
+            if (!this.getDocumentAddress().valid) {
+                Ext.Msg.alert('Beleganschrift', 'Die gespeicherte Anschrift ist uneinheitlich oder gehört zu einem anderen Empfänger. Wählen und speichern Sie die Beleganschrift erneut.');
+                return;
+            }
         }
 
         let res = await fetch('./report/' + reporttype + '/-1', {
@@ -54,9 +58,8 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
             view = this.getView(),
             calcStore = model.getStore('data'),
             titleField = this.getDocumentTitleField(),
-            positions = this.getChangedCalculationPositions(calcStore),
-            titledEdits = positions.filter(record => record.isModified(titleField)),
-            otherEdits = positions.filter(record => !record.isModified(titleField));
+            addressField = this.getDocumentAddressField(),
+            positions = this.getChangedCalculationPositions(calcStore);
 
         if (model.get('reportType') === 'angebot' && positions.some(record =>
             record.get('use_in_offer') == 1 &&
@@ -69,10 +72,15 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
 
         view.setLoading('Wird gespeichert...');
         try {
-            // DSX leitet die Spalten aus der ersten Zeile ab. Titeländerungen separat senden.
-            for (const batch of [otherEdits, titledEdits]) {
+            // DSX leitet die Spalten aus der ersten Zeile ab. Geänderte Zusatzfelder getrennt senden.
+            const batches = [[], [], [], []];
+            positions.forEach(record => {
+                const index = Number(record.isModified(titleField)) + 2 * Number(record.isModified(addressField));
+                batches[index].push(record);
+            });
+            for (const [index, batch] of batches.entries()) {
                 if (!batch.length) continue;
-                await this.saveCalculationPositions(batch, titleField, batch === titledEdits);
+                await this.saveCalculationPositions(batch, index % 2 ? titleField : null, index >= 2 ? addressField : null);
                 batch.forEach(record => record.commit());
             }
             view.setLoading('Texte werden gespeichert...');
@@ -92,12 +100,15 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.Save', {
             }
         }
     },
-    saveCalculationPositions: async function (positions, titleField, includeTitle) {
+    saveCalculationPositions: async function (positions, titleField, addressField) {
         const data = positions.map(record => {
             const row = record.getData({ persist: true, serialize: true });
             delete row.angebot_title;
             delete row.rechnung_title;
-            if (includeTitle) row[titleField] = record.get(titleField);
+            delete row.angebot_address_snapshot;
+            delete row.rechnung_address_snapshot;
+            if (titleField) row[titleField] = record.get(titleField);
+            if (addressField) row[addressField] = record.get(addressField);
             return row;
         });
         const response = await fetch('./ds/blg_pos_calculation/update', {

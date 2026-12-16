@@ -442,6 +442,15 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
                 },
                 '->',
 
+                {
+                    xtype: 'button',
+                    text: 'Beleganschrift',
+                    handler: 'onChooseDocumentAddress',
+                    bind: {
+                        hidden: '{!canEditDocumentTitles}',
+                        disabled: '{!documentFilterIsNamed}'
+                    }
+                },
                 /*
                 {
                     xtype: 'button',

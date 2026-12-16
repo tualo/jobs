@@ -141,7 +141,10 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
             )) {
             Ext.Msg.alert('Dokumenttitel', 'Der Titel ist vergeben. Entfernen Sie zuerst alle bestehenden Zuordnungen oder verwenden Sie einen neuen Titel.');
         } else {
-            positions.forEach(record => record.set(titleField, title));
+            positions.forEach(record => {
+                this.clearDocumentAddressSnapshot(record);
+                record.set(titleField, title);
+            });
             this.refreshDocumentFilter(store, 'title:' + title);
             this.onDataDataChanged();
         }
@@ -165,12 +168,157 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         }
         selection.forEach(record => {
             const undoAssignment = record.isModified(titleField) && !this.getPositionDocumentTitle(record, true);
+            this.clearDocumentAddressSnapshot(record);
             record.set(titleField, undoAssignment ? record.modified[titleField] : '');
         });
         this.refreshDocumentFilter(store, 'untitled');
         const remainingVisible = new Set(store.getRange());
         selectionModel.select(selection.filter(record => remainingVisible.has(record)));
         this.onDataDataChanged();
+    },
+
+    getDocumentRecipient: function () {
+        const model = this.getViewModel(),
+            recipient = model.get('blgConfig')?.get('adress_bezug') === 'adressen'
+                ? model.get('job')?.get('kundennummer')
+                : model.get('empfaenger')?.get('referencenr');
+        return recipient == null ? '' : String(recipient);
+    },
+
+    getDocumentAddress: function () {
+        const model = this.getViewModel(),
+            standard = model.get('address'),
+            title = model.get('document_name');
+        if (!model.get('canEditDocumentTitles') || !model.get('documentFilterIsNamed') || !title) {
+            return { address: standard, valid: true };
+        }
+
+        const field = this.getDocumentAddressField(),
+            positions = this.getDocumentPositions(model.getStore('data'), title),
+            snapshots = new Set(positions.map(record => record.get(field) || ''));
+        if (!snapshots.size || (snapshots.size === 1 && snapshots.has(''))) {
+            return { address: standard, valid: true };
+        }
+        if (snapshots.size === 1) {
+            try {
+                const snapshot = JSON.parse(snapshots.values().next().value);
+                if (snapshot?.recipient === this.getDocumentRecipient() &&
+                    typeof snapshot.address === 'string' && snapshot.address.trim()) {
+                    return { address: snapshot.address, override: snapshot.address, valid: true };
+                }
+            } catch (error) {
+                console.error('Ungültige gespeicherte Dokumentanschrift', error.name);
+            }
+        }
+        return { address: standard, valid: false };
+    },
+
+    clearDocumentAddressSnapshot: function (record) {
+        const field = this.getDocumentAddressField();
+        if (record.get(field)) {
+            const undoAssignment = record.isModified(field) && !record.modified[field];
+            record.set(field, undoAssignment ? record.modified[field] : '');
+        }
+    },
+
+    onChooseDocumentAddress: async function () {
+        const model = this.getViewModel(),
+            view = this.getView(),
+            type = model.get('reportType'),
+            title = model.get('document_name'),
+            recipient = this.getDocumentRecipient(),
+            store = model.getStore('data');
+        if (!model.get('canEditDocumentTitles') || !model.get('documentFilterIsNamed') ||
+            !recipient || !this.getDocumentPositions(store, title).length) {
+            Ext.Msg.alert('Beleganschrift', 'Wählen Sie ein Dokument mit Positionen und einem Empfänger aus.');
+            return;
+        }
+
+        let addresses = [],
+            errorMessage = '';
+        view.setLoading('Anschriften werden geladen...');
+        try {
+            const response = await fetch('./jobs/additional-address/' + encodeURIComponent(type) +
+                '?recipient=' + encodeURIComponent(recipient)),
+                data = await response.json();
+            if (!response.ok || data.success !== true || !Array.isArray(data.addresses)) {
+                throw new Error(data.msg || 'Die abweichenden Anschriften konnten nicht geladen werden.');
+            }
+            addresses = data.addresses.filter(address => typeof address === 'string' && address.trim());
+        } catch (error) {
+            console.error('Abweichende Anschriften konnten nicht geladen werden', error);
+            errorMessage = error.message || 'Die abweichenden Anschriften konnten nicht geladen werden.';
+        } finally {
+            if (!view.destroyed) view.setLoading(false);
+        }
+        if (view.destroyed) return;
+
+        const current = this.getDocumentAddress(),
+            options = [{ id: 0, label: 'Standardanschrift', address: '' }];
+        if (current.override && !addresses.includes(current.override)) {
+            addresses.push(current.override);
+        }
+        addresses.forEach((address, index) => {
+            options.push({ id: index + 1, label: address.trim().split(/\s*\n\s*/).join(', '), address });
+        });
+        const selected = addresses.indexOf(current.override);
+        const win = Ext.create('Ext.window.Window', {
+            title: 'Beleganschrift wählen',
+            modal: true,
+            width: 580,
+            bodyPadding: 15,
+            layout: 'anchor',
+            items: [{
+                xtype: 'component',
+                hidden: current.valid && !errorMessage && addresses.length > 0,
+                html: Ext.String.htmlEncode(errorMessage || (current.valid
+                    ? 'Für diesen Empfänger sind keine abweichenden Anschriften hinterlegt.'
+                    : 'Die gespeicherte Beleganschrift muss neu gewählt werden.'))
+            }, {
+                xtype: 'combobox',
+                itemId: 'documentAddress',
+                anchor: '100%',
+                fieldLabel: 'Anschrift',
+                queryMode: 'local',
+                editable: false,
+                forceSelection: true,
+                valueField: 'id',
+                displayField: 'label',
+                value: selected >= 0 ? selected + 1 : current.valid ? 0 : null,
+                store: { fields: ['id', 'label', 'address'], data: options },
+                listConfig: { getInnerTpl: () => '{label:htmlEncode}' }
+            }],
+            buttons: ['->', {
+                text: 'Abbrechen',
+                handler: () => win.close()
+            }, {
+                text: 'Übernehmen',
+                handler: () => {
+                    const combo = win.down('#documentAddress'),
+                        selection = combo.getSelection();
+                    if (!selection) {
+                        combo.markInvalid('Bitte wählen Sie eine Anschrift aus.');
+                        return;
+                    }
+                    const address = selection.get('address'),
+                        field = this.getDocumentAddressField(),
+                        positions = this.getDocumentPositions(store, title);
+                    if (!positions.length || model.get('document_name') !== title || this.getDocumentRecipient() !== recipient) {
+                        Ext.Msg.alert('Beleganschrift', 'Dokument oder Empfänger haben sich geändert. Bitte öffnen Sie die Auswahl erneut.');
+                        win.close();
+                        return;
+                    }
+                    const snapshot = address ? JSON.stringify({ recipient, address }) : '';
+                    positions.forEach(record => {
+                        if (snapshot) record.set(field, snapshot);
+                        else this.clearDocumentAddressSnapshot(record);
+                    });
+                    win.close();
+                    this.onDataDataChanged();
+                }
+            }]
+        });
+        win.show();
     },
 
     loadStore: function (store) {
@@ -446,9 +594,6 @@ Ext.define('Tualo.jobs.lazy.v2.controller.Panel', {
         await me.loadStore(model.getStore('adressen'));
         await me.prepareTexts();
 
-        let report = model.get('reportTemplate');
-        report.address = model.get('address');
-        model.set('reportTemplate', report);
         me.renderPreview();
         console.log('fetchInformation', 'Fetching done', model.get('reportTemplate'));
     },

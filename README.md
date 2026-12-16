@@ -20,6 +20,23 @@ Aktive Angebotspositionen ohne bisherigen Titel können erst gespeichert werden,
 wenn ihnen ein Dokumentname zugewiesen wurde. Das bewusste Entfernen eines
 bestehenden Titels bleibt speicherbar.
 
+## Abweichende Beleganschrift
+
+Für benannte Angebote und Rechnungen öffnet **Beleganschrift** die abweichenden
+Anschriften des aktuellen Empfängers. Die Auswahl gilt für den Dokumenttitel
+dieser Belegart, auch für gerade ausgeblendete Positionen desselben Dokuments.
+Sie ist sofort in der Vorschau sichtbar und wird über **Speichern** übernommen.
+Beim Erstellen des Belegs wird sie als `address` übertragen; der Empfängerbezug
+bleibt unverändert. **Standardanschrift** entfernt die Auswahl wieder. Änderungen
+im Adressstamm ersetzen eine bereits gespeicherte Beleganschrift nicht.
+
+Vor der Nutzung in dieser Reihenfolge ausführen:
+[view_extended_editor_relation.sql](src/sql/view_extended_editor_relation.sql)
+und [view_job_calculation_to_report.sql](src/sql/view_job_calculation_to_report.sql).
+Die Benutzergruppen benötigen Leserecht auf
+`view_extended_editor_relation_angebot` bzw. `view_extended_editor_relation_rechnung`.
+Anschließend die generierten DS-Modelle neu laden.
+
 Beim Aktivieren von `use_in_offer` wird eine leere Leistungsbeschreibung
 aus dem ausgewaehlten Positionstemplate erzeugt; bestehende Beschreibungen
 bleiben erhalten. Falls das Template keinen Text liefert, gelten dieselben

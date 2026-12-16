@@ -38,6 +38,10 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
         return this.getViewModel().get('reportType') + '_title';
     },
 
+    getDocumentAddressField: function () {
+        return this.getViewModel().get('reportType') + '_address_snapshot';
+    },
+
     getPositionDocumentTitle: function (record, original) {
         const field = this.getDocumentTitleField(),
             value = original && record.isModified(field) ? record.modified[field] : record.get(field);
@@ -51,6 +55,10 @@ Ext.define('Tualo.jobs.lazy.v2.mixins.StoreLoad', {
 
     getChangedCalculationPositions: function (store) {
         return this.getAllCalculationPositions(store).filter(record => record.dirty || record.phantom);
+    },
+
+    getDocumentPositions: function (store, title) {
+        return this.getAllCalculationPositions(store).filter(record => this.getPositionDocumentTitle(record) === title);
     },
 
     setDocumentFilter: function (store, key) {

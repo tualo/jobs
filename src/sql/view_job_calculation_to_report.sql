@@ -2,7 +2,9 @@ delimiter ;
 
 alter table `blg_pos_calculation` 
 add column if not exists `gruppeneinheit` varchar(255) after `gruppenmenge`,
-add column if not exists `gruppenfunktion` varchar(16) after `gruppeneinheit`;
+add column if not exists `gruppenfunktion` varchar(16) after `gruppeneinheit`,
+add column if not exists `angebot_address_snapshot` text,
+add column if not exists `rechnung_address_snapshot` text;
 
 alter table `blg_pos_calculation`  add column if not exists `sort_order` integer ;
 
@@ -107,6 +109,8 @@ pos as (
         `p`.`ist_brutto` AS `ist_brutto`,
         `p`.`angebot_title` AS `angebot_title`,
         `p`.`rechnung_title` AS `rechnung_title`,
+        `p`.`angebot_address_snapshot` AS `angebot_address_snapshot`,
+        `p`.`rechnung_address_snapshot` AS `rechnung_address_snapshot`,
         `t`.`reporttype` AS `reporttype`,
         `p`.`sort_order` AS `sort_order`,
         `h`.`id` AS `header_id`
@@ -192,6 +196,8 @@ a as (
         `p`.`gruppenfunktion` AS `gruppenfunktion`,
         `p`.`angebot_title` AS `angebot_title`,
         `p`.`rechnung_title` AS `rechnung_title`,
+        `p`.`angebot_address_snapshot` AS `angebot_address_snapshot`,
+        `p`.`rechnung_address_snapshot` AS `rechnung_address_snapshot`,
         `p`.`teilueberschrift` AS `teilueberschrift`,
         `p`.`gruppenpreis_netto` AS `gruppenpreis_netto`,
         `p`.`gruppenpreis_brutto` AS `gruppenpreis_brutto`,
@@ -276,6 +282,8 @@ select
     `a`.`gruppenfunktion` AS `gruppenfunktion`,
     `a`.`angebot_title` AS `angebot_title`,
     `a`.`rechnung_title` AS `rechnung_title`,
+    `a`.`angebot_address_snapshot` AS `angebot_address_snapshot`,
+    `a`.`rechnung_address_snapshot` AS `rechnung_address_snapshot`,
     `a`.`teilueberschrift` AS `teilueberschrift`,
     `a`.`zuschlag` AS `zuschlag`,
     `a`.`konto` AS `konto`,
@@ -358,6 +366,14 @@ VALUES
      'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'blg_pos_calculation', 1),
     (16, '', 'gruppenfunktion', 'varchar(16)', 'varchar', 0, 0, 0, 1, '',
      'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'view_job_calculation_to_report', 1),
+    (65535, '', 'angebot_address_snapshot', 'text', 'text', 0, 0, 0, 1, '',
+     'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'blg_pos_calculation', 1),
+    (65535, '', 'rechnung_address_snapshot', 'text', 'text', 0, 0, 0, 1, '',
+     'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'blg_pos_calculation', 1),
+    (65535, '', 'angebot_address_snapshot', 'text', 'text', 0, 0, 0, 1, '',
+     'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'view_job_calculation_to_report', 0),
+    (65535, '', 'rechnung_address_snapshot', 'text', 'text', 0, 0, 0, 1, '',
+     'NEVER', 'YES', 0, 0, 0, 'select,insert,update,references', 0, 'view_job_calculation_to_report', 0),
     (0, '', 'zuschlag', 'decimal(15,4)', 'decimal', 0, 0, 0, 1, '',
      'NEVER', 'YES', 0, 15, 4, 'select,insert,update,references', 0, 'view_job_calculation_to_report', 1),
     (0, '', 'konto', 'int(11)', 'int', 0, 0, 0, 1, '',
