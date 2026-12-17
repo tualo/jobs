@@ -13,7 +13,8 @@ Ext.define('Tualo.jobs.lazy.CopyCalculation', {
 
     config: {
         calculationId: null,
-        callerView: null
+        callerView: null,
+        callerStageView: null
     },
     bind: {
         title: '{title}'

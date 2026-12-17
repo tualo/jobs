@@ -4,8 +4,9 @@
 
 Wählen Sie vor dem Kopieren einen Ziel-Job aus der Auswahlliste. Nach einer
 erfolgreichen Kopie schließt sich der Kopierdialog und der Browser kehrt zur
-vorherigen Ansicht zurück. Die aufrufende Liste wird kurz darauf neu geladen;
-der Zielauftrag wird nicht automatisch geöffnet.
+vorherigen Ansicht zurück. Die aufrufende Liste wird kurz darauf neu geladen.
+Bei einem aktiven Referenzreiter wird dessen Liste statt der Hauptliste neu
+geladen. Der Zielauftrag wird nicht automatisch geöffnet.
 
 ## Freigabespalte für Angebote
 

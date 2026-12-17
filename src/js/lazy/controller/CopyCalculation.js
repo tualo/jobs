@@ -137,11 +137,11 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         }
 
         const caller = view.getCallerView(),
+            callerStage = view.getCallerStageView(),
             source = view.getViewModel().get('data'),
             data = { ...source, positions: source.positions.map(position => ({ ...position })) },
             fetchUrl = './report/calculation/-1';
 
-        let store = caller.getStore?.();
         this.next(next);
         view.down('#card-prev').setDisabled(true);
 
@@ -192,12 +192,14 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         const returnToCaller = !view.destroyed && !view.destroying && view.isVisible(true);
         if (returnToCaller) Ext.History.back();
         if (!view.destroyed && !view.destroying) app.removeView(view);
+        if (returnToCaller && callerStage && !callerStage.destroyed && !callerStage.destroying) {
+            app.showStage(callerStage.getItemId());
+        }
         if (caller && !caller.destroyed && !caller.destroying) {
-            if (returnToCaller) app.showStage(caller.getItemId());
             Ext.defer(() => {
-                window.store = store;
+                if (caller.destroyed || caller.destroying) return;
+                const store = caller.getStore?.();
                 if (store && !store.destroyed) store.reload();
-                if (!caller.destroyed && !caller.destroying) caller.getStore?.()?.reload();
             }, 300);
         }
     }
