@@ -195,6 +195,7 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         if (returnToCaller && callerStage && !callerStage.destroyed && !callerStage.destroying) {
             app.showStage(callerStage.getItemId());
         }
+        caller = Ext.getApplication().currentView;
         if (caller && !caller.destroyed && !caller.destroying) {
             Ext.defer(() => {
                 if (caller.destroyed || caller.destroying) return;
