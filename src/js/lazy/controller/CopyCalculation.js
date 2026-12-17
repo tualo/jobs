@@ -199,6 +199,7 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
             Ext.defer(() => {
                 if (caller.destroyed || caller.destroying) return;
                 const store = caller.getStore?.();
+                window.store = store;
                 if (store && !store.destroyed) store.reload();
             }, 300);
         }
