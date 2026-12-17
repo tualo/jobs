@@ -187,11 +187,14 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         }
 
         const app = Ext.getApplication();
-        const returnToCaller = !view.destroyed && view.isVisible(true);
+        const returnToCaller = !view.destroyed && !view.destroying && view.isVisible(true);
+        if (returnToCaller) Ext.History.back();
         if (!view.destroyed && !view.destroying) app.removeView(view);
         if (caller && !caller.destroyed && !caller.destroying) {
             if (returnToCaller) app.showStage(caller.getItemId());
-            caller.getStore?.()?.reload();
+            Ext.defer(() => {
+                if (!caller.destroyed && !caller.destroying) caller.getStore?.()?.reload();
+            }, 300);
         }
     }
 });

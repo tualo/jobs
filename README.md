@@ -3,8 +3,9 @@
 ## Kalkulation kopieren
 
 Wählen Sie vor dem Kopieren einen Ziel-Job aus der Auswahlliste. Nach einer
-erfolgreichen Kopie schließt sich der Kopierdialog und die aufrufende Liste
-wird neu geladen; der Zielauftrag wird nicht automatisch geöffnet.
+erfolgreichen Kopie schließt sich der Kopierdialog und der Browser kehrt zur
+vorherigen Ansicht zurück. Die aufrufende Liste wird kurz darauf neu geladen;
+der Zielauftrag wird nicht automatisch geöffnet.
 
 ## Freigabespalte für Angebote
 
