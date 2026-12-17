@@ -34,47 +34,34 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
             id = l.activeItem.itemId || l.activeItem.getId();
         return view.items.indexMap[id];
     },
-    doCardNavigation: function (incr) {
-        window.v = this.getView();
-        var me = this,
-            view = me.getView(),
-            l = view.getLayout(),
-            currentId = l.activeItem.itemId;
-        i = me.getCardIndex(),
-            s = view.items.length,
-            next = parseInt(i, 10) + incr;
+    doCardNavigation: async function (incr) {
+        const view = this.getView(),
+            currentId = view.getLayout().activeItem.itemId,
+            next = Number(this.getCardIndex()) + incr;
 
-        console.log('currentId', currentId, 'next', next, 'current', i);
-
-        // me.getController().forceSelection();
-        if (currentId == 'copy-options') {
-            // me.getController().getTanModes();
-            // alert('You are on the copy options card.');
-            // me.next(next);
-            me.query(() => me.create(next));
-        } else if (currentId == 'copy-source') {
-            me.query(() => {
-                var me = this,
-                    view = me.getView(),
-                    data = view.getViewModel().get('data');
-
-                // referencenr
-                // jobid
-                view.getViewModel().set('jobId', data.jobid);
-                window.view = view;
-                view
-                    .getComponent('copy-options')
-                    .getComponent('copy-options2')
-                    .getComponent('copy-options3')
-                    .getComponent('combobox_view_copy_job_dd_id')
-                    .doQuery('#' + view.getViewModel().get('jobId'));
-
-            });
+        if (incr > 0 && currentId === 'copy-options') {
+            return this.create(next);
         }
-
-
-        console.log(currentId, 'next', next, 'current', i)
-        me.next(next);
+        if (incr > 0 && currentId === 'copy-source') {
+            const button = view.down('#card-next');
+            button.setDisabled(true);
+            try {
+                const source = await this.query();
+                if (!source || view.destroyed) return;
+                this.next(next);
+                this.getTargetJobField().doQuery('#' + source.jobid);
+            } catch (error) {
+                console.error('Kalkulation konnte nicht geladen werden:', error);
+                if (!view.destroyed) Ext.Msg.alert('Fehler', 'Die Kalkulation konnte nicht geladen werden.');
+            } finally {
+                if (!button.destroyed) button.setDisabled(false);
+            }
+            return;
+        }
+        this.next(next);
+    },
+    getTargetJobField: function () {
+        return this.getView().down('#combobox_view_copy_job_dd_id');
     },
     next: function (next) {
         var me = this,
@@ -86,17 +73,16 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
     },
 
 
-    query: async function (next) {
+    query: async function () {
         var me = this,
             view = me.getView(),
             calculationId = view.getViewModel().get('calculationId'),
-            newData = {};
-        fetchUrl = './report/calculation/' + calculationId;
+            fetchUrl = './report/calculation/' + calculationId;
 
         let response = await fetch(fetchUrl);
         let data = await response.json();
 
-        if (!data || !data.success) {
+        if (!data?.success || !Array.isArray(data.data?.positions)) {
             console.error('Failed to fetch calculation data:', data);
             Ext.Toast.show({
                 title: 'Fehler',
@@ -107,7 +93,7 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         }
         console.log('Fetched calculation data:', data);
 
-        newData = data.data;
+        const newData = data.data;
         /*
         delete newData.id; // Reset the ID for the new job copy
         delete newData.__id; // Reset the creation date for the new job copy
@@ -117,9 +103,6 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         newJobData.status = 1; // Set the status for the new job copy
         newJobData.kundennummer = view.getViewModel().get('kundennummer');
         */
-        view.getViewModel().set('data', newData);
-
-
         fetchUrl = './ds/tualo_job/read/' + newData.jobid + '';
 
         response = await fetch(fetchUrl);
@@ -137,26 +120,28 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         console.log('Fetched job data:', data.data[0]);
 
 
+        if (view.destroyed || view.getViewModel().get('calculationId') !== calculationId) return;
         view.getViewModel().set('sourcejob', data.data[0]);
-
-        next();
-
+        view.getViewModel().set('data', newData);
+        return newData;
     },
     create: async function (next) {
         const view = this.getView(),
-            caller = view.getCallerView(),
+            target = this.getTargetJobField(),
+            value = target.getSelection()?.get('__id');
+        if (Ext.isEmpty(value)) {
+            target.markInvalid('Bitte wählen Sie einen Ziel-Job aus der Liste aus.');
+            target.focus();
+            return;
+        }
+
+        const caller = view.getCallerView(),
             source = view.getViewModel().get('data'),
             data = { ...source, positions: source.positions.map(position => ({ ...position })) },
-            jobId = view.getViewModel().get('jobId'),
-            fetchUrl = './report/calculation/-1',
-            value = view
-                .getComponent('copy-options')
-                .getComponent('copy-options2')
-                .getComponent('copy-options3')
-                .getComponent('combobox_view_copy_job_dd_id')
-                .getSelection().get('__id')
+            fetchUrl = './report/calculation/-1';
 
-        console.log('Creating new job with data:', data, jobId, value);
+        this.next(next);
+        view.down('#card-prev').setDisabled(true);
 
         delete data.id
         data.jobid = value;

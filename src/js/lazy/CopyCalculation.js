@@ -124,6 +124,7 @@ Ext.define('Tualo.jobs.lazy.CopyCalculation', {
                                     fieldLabel: 'Ziel-Job',
                                     xtype: 'combobox_view_copy_job_dd_id',
                                     placeHolder: 'Wählen Sie einen Ziel-Job aus',
+                                    allowBlank: false,
                                     minWidth: 300,
 
                                 }
