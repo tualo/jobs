@@ -6,6 +6,8 @@ Ext.define('Tualo.grid.column.ReleaseAngebot', {
 
     widget: {
         xtype: 'glyphtool',
+        // Ext JS must not copy the column value into the glyph tool's HTML.
+        defaultBindProperty: null,
         glyphPrefix: 'fa-regular fa-',
         glyph: 'circle',
         darkColor: true,
