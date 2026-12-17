@@ -128,6 +128,7 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
     create: async function (next) {
         const view = this.getView(),
             target = this.getTargetJobField(),
+            store = caller.getStore?.(),
             value = target.getSelection()?.get('__id');
         if (Ext.isEmpty(value)) {
             target.markInvalid('Bitte wählen Sie einen Ziel-Job aus der Liste aus.');
@@ -193,6 +194,8 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
         if (caller && !caller.destroyed && !caller.destroying) {
             if (returnToCaller) app.showStage(caller.getItemId());
             Ext.defer(() => {
+                window.store = store;
+                if (store && !store.destroyed) store.reload();
                 if (!caller.destroyed && !caller.destroying) caller.getStore?.()?.reload();
             }, 300);
         }
