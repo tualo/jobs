@@ -35,6 +35,7 @@ Ext.define('Tualo.grid.column.ReleaseAngebot', {
             const released = signature === true || signature === 1 || signature === '1';
             viewModel.set('glyph', released ? 'circle-check' : 'circle');
         };
+        console.log('Record attached:', record);
 
         viewModel.set('record', record);
         updateGlyph(record.get('release_signature'));
