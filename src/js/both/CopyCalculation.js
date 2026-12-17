@@ -12,8 +12,12 @@ Ext.define('Tualo.routes.jobs.CopyCalculation', {
     url: 'jobs-copy-calculation(/:{id})',
     handler: {
         action: function (values) {
-            Ext.getApplication().addView('Tualo.jobs.lazy.CopyCalculation', {
-                calculationId: values.id
+            const app = Ext.getApplication();
+            const stage = app.getCurrentView();
+            const callerView = Ext.isModern ? stage.getActiveItem() : stage.getLayout().getActiveItem();
+            app.addView('Tualo.jobs.lazy.CopyCalculation', {
+                calculationId: values.id,
+                callerView: callerView
             });
 
         },

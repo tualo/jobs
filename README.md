@@ -1,5 +1,10 @@
 # Jobs Package
 
+## Kalkulation kopieren
+
+Nach einer erfolgreichen Kopie schließt sich der Kopierdialog. Die aufrufende
+Liste wird neu geladen; der Zielauftrag wird nicht automatisch geöffnet.
+
 ## Freigabespalte für Angebote
 
 [release_angebot_column.sql](src/sql/release_angebot_column.sql) in der

@@ -143,9 +143,10 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
 
     },
     create: async function (next) {
-        var me = this,
-            view = me.getView(),
-            data = view.getViewModel().get('data'),
+        const view = this.getView(),
+            caller = view.getCallerView(),
+            source = view.getViewModel().get('data'),
+            data = { ...source, positions: source.positions.map(position => ({ ...position })) },
             jobId = view.getViewModel().get('jobId'),
             fetchUrl = './report/calculation/-1',
             value = view
@@ -178,45 +179,34 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
 
         console.log('Creating new job with data:', data);
 
-        const response = await fetch(fetchUrl, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(data)
-        });
-        const result = await response.json();
-        console.log('Response from creating new job:', result);
-        Ext.getApplication().redirectTo('#ds/tualo_job/id/' + result.data.jobid, {
-            force: true
-        });
-
-        return;
-
-        /*
-        const response = await fetch(fetchUrl, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify(jobData)
-        });
-
-        const data = await response.json();
-
-        if (!data || !data.success) {
-            console.error('Failed to create job:', data);
-            Ext.Toast.show({
-                title: 'Fehler',
-                html: 'Fehler beim Erstellen des neuen Jobs.',
-                align: 't'
+        let result;
+        try {
+            const response = await fetch(fetchUrl, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(data)
             });
+            result = await response.json();
+        } catch (error) {
+            console.error('Kalkulation konnte nicht kopiert werden:', error);
+            Ext.Msg.alert('Fehler', 'Das Ergebnis der Kalkulationskopie konnte nicht ermittelt werden.');
+            if (!view.destroyed) this.next(next - 1);
+            return;
+        }
+        if (result?.success !== true) {
+            Ext.Msg.alert('Fehler', Ext.String.htmlEncode(result?.msg || 'Die Kalkulation konnte nicht kopiert werden.'));
+            if (!view.destroyed) this.next(next - 1);
             return;
         }
 
-        console.log('Created new job:', data);
-        view.getViewModel().set('jobData', data.data[0]);
-        me.queryTechnicalData(next);
-        */
+        const app = Ext.getApplication();
+        const returnToCaller = !view.destroyed && view.isVisible(true);
+        if (!view.destroyed && !view.destroying) app.removeView(view);
+        if (caller && !caller.destroyed && !caller.destroying) {
+            if (returnToCaller) app.showStage(caller.getItemId());
+            caller.getStore?.()?.reload();
+        }
     }
 });
