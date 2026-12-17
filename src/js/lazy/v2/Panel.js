@@ -6,7 +6,7 @@ Ext.define('Tualo.jobs.lazy.v2.Panel', {
     requires: [
         'Tualo.jobs.lazy.v2.controller.Panel',
         'Tualo.jobs.lazy.v2.models.Panel',
-        'Tualo.pugBrowser.lazy.LiveView'
+        'Tualo.pugBrowser.LiveView'
     ],
     layout: {
         type: 'border',
