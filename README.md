@@ -1,5 +1,15 @@
 # Jobs Package
 
+## Freigabespalte für Angebote
+
+[release_angebot_column.sql](src/sql/release_angebot_column.sql) in der
+DS-Datenbank ausführen. In der Classic-Listenüberschrift den Spaltentyp
+`tualo_job_release_angebot_column` (ohne `widget.`) einstellen und die
+generierte DS-Liste neu laden. Die Freigabe wird erst nach Bestätigung
+ausgeführt; der Datensatz muss das Feld `id` enthalten. Das Feld
+`release_signature` bestimmt das Symbol: Kreis mit Häkchen bei Freigabe,
+leerer Kreis ohne Freigabe. Beide Symbole öffnen den Bestätigungsdialog.
+
 ## Dokumenttitel in der Jobverarbeitung
 
 Ein Aufruf mit Dokumenttitel zeigt die Positionen dieses Titels für die

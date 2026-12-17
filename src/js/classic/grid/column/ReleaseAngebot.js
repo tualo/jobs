@@ -2,10 +2,12 @@
 Ext.define('Tualo.grid.column.ReleaseAngebot', {
     extend: 'Ext.grid.column.Widget',
     alias: 'widget.tualo_job_release_angebot_column',
+    requires: ['Tualo.GlyphTool'],
 
     widget: {
         xtype: 'glyphtool',
-        glyph: 'circle-check',
+        glyphPrefix: 'fa-regular fa-',
+        glyph: 'circle',
         darkColor: true,
         tooltip: 'Angebot freigeben',
         handler: function (event, target, owner, tool) {
@@ -25,6 +27,19 @@ Ext.define('Tualo.grid.column.ReleaseAngebot', {
                     });
                 }
             });
+        }
+    },
+    onWidgetAttach: function (column, tool, record) {
+        const viewModel = tool.getViewModel();
+        const updateGlyph = signature => {
+            const released = signature === true || signature === 1 || signature === '1';
+            viewModel.set('glyph', released ? 'circle-check' : 'circle');
+        };
+
+        viewModel.set('record', record);
+        updateGlyph(record.get('release_signature'));
+        if (!tool.releaseSignatureBinding) {
+            tool.releaseSignatureBinding = viewModel.bind('{record.release_signature}', updateGlyph);
         }
     },
     releaseAngebot: async function (record) {
