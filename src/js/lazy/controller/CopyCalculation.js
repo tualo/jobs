@@ -136,7 +136,7 @@ Ext.define('Tualo.jobs.lazy.controller.CopyCalculation', {
             return;
         }
 
-        const caller = view.getCallerView(),
+        let caller = view.getCallerView(),
             callerStage = view.getCallerStageView(),
             source = view.getViewModel().get('data'),
             data = { ...source, positions: source.positions.map(position => ({ ...position })) },
